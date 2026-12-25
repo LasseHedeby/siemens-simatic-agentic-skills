@@ -18,6 +18,9 @@ Read [siemens-hmi-unified-v1.0.md](../../../knowledge/siemens-hmi-unified-v1.0.m
 - Event-driven WinCC Unified JavaScript template: [unified-script-template.js](./resources/unified-script-template.js)
 - Faceplate & Screen Design Checklist: [faceplate-interface-checklist.md](./resources/faceplate-interface-checklist.md)
 
+## Note on Optional TIA Portal MCP
+`tiaportal-mcp` targets PLC software/hardware; WinCC Unified HMI screen and JavaScript workflows remain file- and checklist-driven. If `simatic-tiaportal` MCP tools are connected, you may optionally use read-only PLC tools (`GetSoftwareTree`, `GetSourceType`) to verify external PLC tag/UDT names bound to HMI faceplates.
+
 ## Workflow
 1. **Verify Environment & Globalization (`HMI-ES001`, `HMI-GL001`–`GL003`):**
    - Enforce English (US) editing and reference language; supply visible texts in every active project language.

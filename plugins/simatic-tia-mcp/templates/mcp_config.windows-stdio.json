@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "simatic-tiaportal": {
+      "command": "C:\\Tools\\tiaportal-mcp\\TiaMcpServer.exe",
+      "args": [
+        "--tia-major-version",
+        "21",
+        "--project-path",
+        "D:\\Projects\\Plant\\Plant.ap21",
+        "--software-path",
+        "PLC_1",
+        "--export-path",
+        "D:\\Projects\\Plant\\export",
+        "--logging",
+        "1"
+      ]
+    }
+  }
+}

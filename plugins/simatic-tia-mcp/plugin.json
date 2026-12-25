@@ -1,0 +1,16 @@
+{
+  "name": "simatic-tia-mcp",
+  "displayName": "SIMATIC TIA Portal MCP",
+  "version": "0.1.0",
+  "description": "Optional companion plugin integrating heilingbrunner/tiaportal-mcp with Antigravity via direct Stdio (Windows/WSL2) or Streamable HTTP proxy (Linux/remote) for reading, auditing, and gated updating of Siemens TIA Portal projects.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LasseHedeby/siemens-simatic-agentic-skills"
+  },
+  "disabled": true,
+  "suggestedPrompts": [
+    "Connect to TIA Portal and summarize the PLC software tree",
+    "Pull my PLC SCL blocks via TIA Portal MCP and run a pre-SAT compliance audit",
+    "Inspect cross-references and coupling DBs in my active TIA Portal project"
+  ]
+}

@@ -24,6 +24,13 @@ Start from the matching verified template when scaffolding new blocks:
 - Clean-Code state-machine sequence FB: [fb-sequence-template.scl](./resources/fb-sequence-template.scl)
 - Pure `ARRAY[*]` computation FC: [fc-pure-template.scl](./resources/fc-pure-template.scl)
 
+## Dual Mode: Source Files vs. Optional TIA Portal MCP
+- **File Mode (default):** Read and write local `.scl` / `.s7dcl` / `.udt` / `.db` source files directly.
+- **TIA Portal MCP Mode (optional, when `simatic-tiaportal` MCP tools are connected):**
+  - Read existing PLC structure and blocks with `GetState`, `GetSoftwareTree`, `GetSourceBlock`, and `GetSourceType`.
+  - Author/refactor into the configured export folder (or present source for review).
+  - **STOP for explicit user approval (`AGENTS.md` Gate 3)** before invoking any write/import/compile/save MCP tool (`TiaPushPreview` → `TiaPush`, `ImportPlcProgramChanges`, `Compile`, `SaveProject`). Note that `tiaportal-mcp` is read-only unless started with `--allow-write`.
+
 ## Workflow
 1. **Confirm Block Scope, Purity & Interface Pattern:**
    - Enforce Single Responsibility (`CC009`), DRY (`CC010`), and concise block size (`CC012`, target ≤ 200 executable lines / ≤ 5–7 top-level `REGION`s).

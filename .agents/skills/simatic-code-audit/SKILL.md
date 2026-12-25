@@ -21,12 +21,18 @@ Read as applicable to the audit scope:
 - [siemens-hmi-unified-v1.0.md](../../../knowledge/siemens-hmi-unified-v1.0.md) (if WinCC Unified HMI in scope)
 
 ## Automated Helper Script & Report Template
-1. Run the static compliance scanner first on any `.scl`, `.udt`, `.db`, or `.js` exports:
+1. Run the static compliance scanner first on any `.scl`, `.s7dcl`, `.udt`, `.db`, or `.js` exports:
    ```bash
    python3 .agents/skills/simatic-code-audit/scripts/audit_simatic.py <path> --stage <DEV|FAT|SAT>
    ```
    *(Exit codes: `0` = PASS / PASS WITH RECOMMENDATIONS, `1` = Rule Violations, `2` = Blocked for SAT / Safety Blocker; add `--format json` for machine-readable output.)*
 2. Format handover sign-offs using [audit-report-template.md](./resources/audit-report-template.md).
+
+## Dual Mode: Source Files vs. Optional TIA Portal MCP
+- **File Mode (default):** Scan local exported `.scl`, `.s7dcl`, `.udt`, `.db`, and `.js` files directly.
+- **TIA Portal MCP Mode (optional, when `simatic-tiaportal` MCP tools are connected):**
+  - Use read-only MCP tools (`GetState`, `TiaConnect`, `GetSoftwareTree`, `GetSourceBlock`, `GetCrossReferences`, or `TiaPull` to the shared `--export-path`) to inspect a live TIA Portal project without requiring `--allow-write`.
+  - When `--export-path` is mounted locally, run `audit_simatic.py` directly on the pulled folder (both `.scl` and SIMATIC SD `.s7dcl` exports are supported).
 
 ## Workflow
 1. **Determine Scope & Release Gate:**

@@ -50,7 +50,7 @@ Whenever two standards disagree, the higher tier **always** takes precedence:
 Open the repository in **Antigravity** (or any `AGENTS.md`-compatible agent environment). [AGENTS.md](./AGENTS.md) is loaded automatically, and skills under `.agents/skills/` activate on demand.
 
 ### 2. Install Globally as an Antigravity Plugin
-To make the rules, knowledge base, and all 4 skills available across **every** PLC/HMI project on your machine:
+To make the core offline rules, knowledge base, and all 4 skills available across **every** PLC/HMI project on your machine:
 
 ```bash
 ./scripts/install-plugin.sh
@@ -58,8 +58,27 @@ To make the rules, knowledge base, and all 4 skills available across **every** P
 
 This packages a self-contained copy into `~/.gemini/config/plugins/simatic-engineering/` with all internal links rewritten to the plugin root.
 
-### 3. Run the Automated Pre-FAT / Pre-SAT Compliance Auditor
-No third-party Python packages required (Python 3.10+ stdlib only):
+### 3. Optional: Connect Live TIA Portal via MCP (`simatic-tia-mcp`)
+If you want Antigravity to inspect, pull, audit, or (with explicit approval) update live **Siemens TIA Portal** projects via [`heilingbrunner/tiaportal-mcp`](https://github.com/heilingbrunner/tiaportal-mcp), install the optional companion plugin **`simatic-tia-mcp`** (toggled independently in **Customizations → Plugins**):
+
+- **Windows (Direct Stdio):**
+  ```powershell
+  .\scripts\install-tia-mcp-plugin.ps1 -Mode stdio -ExePath "C:\Tools\tiaportal-mcp\TiaMcpServer.exe" -TiaMajorVersion 21
+  ```
+- **Linux / Remote (Streamable HTTP Proxy):**
+  1. On the Windows TIA Portal host, start the Streamable HTTP bridge:
+     ```powershell
+     .\plugins\simatic-tia-mcp\scripts\start-tiaportal-mcp-http.ps1 -ExePath "C:\Tools\tiaportal-mcp\TiaMcpServer.exe"
+     ```
+  2. On Linux, install the companion plugin pointing to the `/mcp` endpoint (e.g., over SSH tunnel or private VM network):
+     ```bash
+     ./scripts/install-tia-mcp-plugin.sh --mode http --url "http://127.0.0.1:8787/mcp"
+     ```
+
+See [plugins/simatic-tia-mcp/README.md](./plugins/simatic-tia-mcp/README.md) for full setup details (`--doctor`, `Siemens TIA Openness` group, WSL2 interop, read-only default vs. `--allow-write`, and `tia.json` formats).
+
+### 4. Run the Automated Pre-FAT / Pre-SAT Compliance Auditor
+No third-party Python packages required (Python 3.10+ stdlib only; supports `.scl`, SIMATIC SD `.s7dcl`, `.udt`, `.db`, and `.js`):
 
 ```bash
 # Audit SCL, UDT, DB, or WinCC Unified JS exports against SAT release gates
@@ -116,9 +135,19 @@ Copyrighted Siemens PDFs are intentionally excluded from Git via [`.gitignore`](
 │   ├── siemens-plc-styleguide-v2.1.md
 │   ├── siemens-safety-v1.6.md
 │   └── web-snapshots/README.md
+├── plugins/
+│   └── simatic-tia-mcp/                # Optional companion plugin for heilingbrunner/tiaportal-mcp
+│       ├── plugin.json
+│       ├── README.md
+│       ├── rules/AGENTS.md
+│       ├── scripts/start-tiaportal-mcp-http.ps1
+│       ├── skills/tiaportal-mcp-bridge/SKILL.md
+│       └── templates/                  # Windows Stdio & Linux Streamable HTTP configs
 ├── scripts/
-│   ├── install-plugin.sh               # Packages & installs global Antigravity plugin
-│   └── validate.sh                     # Self-audits templates, frontmatter, and links
+│   ├── install-plugin.sh               # Packages & installs core global Antigravity plugin
+│   ├── install-tia-mcp-plugin.sh       # Installs optional TIA MCP companion plugin (Linux/macOS/WSL2)
+│   ├── install-tia-mcp-plugin.ps1      # Installs optional TIA MCP companion plugin (Windows)
+│   └── validate.sh                     # Self-audits templates, manifests, frontmatter, and links
 └── .agents/skills/                     # Progressive-disclosure agent skills
     ├── simatic-scl-author/
     ├── simatic-safety-review/

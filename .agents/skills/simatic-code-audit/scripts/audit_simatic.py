@@ -22,7 +22,7 @@ import re
 import sys
 from typing import Iterable
 
-SUPPORTED_EXTS = {".scl", ".udt", ".db", ".js"}
+SUPPORTED_EXTS = {".scl", ".s7dcl", ".udt", ".db", ".js"}
 
 TODO_VALID_RE = re.compile(r"\bTODO\s+\d{4}-\d{2}-\d{2}\s+[A-Za-z0-9_-]{2,8}:\s+\S+")
 HUNGARIAN_RE = re.compile(r"^(bo|r32|r64|i16|i32|u16|u32|ibo|qbo|dw|str)[A-Z]")
@@ -133,6 +133,8 @@ def audit_scl_file(path: pathlib.Path, stage: str) -> list[Finding]:
     in_while_start: int | None = None
     while_buf: list[str] = []
 
+    is_s7dcl = path.suffix.lower() == ".s7dcl"
+    is_s7dcl_scl = False
     is_safety_file = bool(re.search(r"(^|[_-])F[_A-Z]|SAFETY", path.stem, re.I))
 
     for lineno, raw_line in enumerate(lines, start=1):
@@ -222,9 +224,11 @@ def audit_scl_file(path: pathlib.Path, stage: str) -> list[Finding]:
 
         # --- End of block ---
         if re.match(r"^END_(FUNCTION_BLOCK|FUNCTION|DATA_BLOCK|ORGANIZATION_BLOCK)\b", code_s, re.I):
+            check_region = (not is_s7dcl) or is_s7dcl_scl
             if (
                 current_block_type in {"FUNCTION_BLOCK", "FUNCTION", "ORGANIZATION_BLOCK"}
                 and in_body
+                and check_region
                 and not current_block_has_region
             ):
                 findings.append(Finding(
@@ -238,6 +242,13 @@ def audit_scl_file(path: pathlib.Path, stage: str) -> list[Finding]:
             in_var_section = None
             cond_depth = 0
             continue
+
+        # Track SIMATIC SD (.s7dcl) language attributes
+        if is_s7dcl and re.search(r"S7_Language\s*:=\s*'SCL'", code_s, re.I):
+            is_s7dcl_scl = True
+        if is_s7dcl and code_s.startswith("{") and code_s.endswith("}") and not in_body:
+            # Skip standalone metadata attribute lines (still check safety writable above)
+            pass
 
         # --- Safety attribute check ---
         if is_safety_file and re.search(r"ExternalWritable\s*:=\s*'True'|S7_HMI_Writable\s*:=\s*'True'", code_s, re.I):
@@ -256,7 +267,7 @@ def audit_scl_file(path: pathlib.Path, stage: str) -> list[Finding]:
         if re.match(r"^END_VAR\b", code_s, re.I) and not in_body:
             in_var_section = None
             continue
-        if re.match(r"^BEGIN\b", code_s, re.I):
+        if re.match(r"^BEGIN\b", code_s, re.I) or (is_s7dcl and re.match(r"^NETWORK\b", code_s, re.I)):
             in_body = True
             in_var_section = None
             continue
@@ -527,14 +538,14 @@ def format_markdown(files: list[pathlib.Path], findings: list[Finding], stage: s
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="SIMATIC SCL & WinCC Unified Compliance Auditor")
-    parser.add_argument("paths", nargs="+", help="Files or directories to audit (.scl, .udt, .db, .js)")
+    parser.add_argument("paths", nargs="+", help="Files or directories to audit (.scl, .s7dcl, .udt, .db, .js)")
     parser.add_argument("--stage", choices=["DEV", "FAT", "SAT"], default="SAT", help="Release stage gate")
     parser.add_argument("--format", choices=["markdown", "json"], default="markdown", help="Output format")
     args = parser.parse_args()
 
     files = iter_target_files(args.paths)
     if not files:
-        print("No supported files (.scl, .udt, .db, .js) found.", file=sys.stderr)
+        print("No supported files (.scl, .s7dcl, .udt, .db, .js) found.", file=sys.stderr)
         return 1
 
     all_findings: list[Finding] = []
