@@ -1,0 +1,151 @@
+FUNCTION_BLOCK "TemplateSequence"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    execute : Bool;
+    isSafetyOk : Bool;
+    isClampClosed : Bool;
+    resetError : Bool;
+    stepTimeout : Time := T#5s;
+  END_VAR
+
+  VAR_OUTPUT
+    isIdle : Bool;
+    isLoading : Bool;
+    isDone : Bool;
+    error : Bool;
+    status : Word := 16#7000;
+    closeClamp : Bool;
+  END_VAR
+
+  VAR
+    statStep : DInt := 0;
+    statStatus : Word := 16#7000;
+    instStepTimer {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+  END_VAR
+
+  VAR_TEMP
+    tempAbortToSafetyFault : Bool;
+    tempCloseClamp : Bool;
+    tempRunStepTimer : Bool;
+  END_VAR
+
+  VAR CONSTANT
+    STEP_IDLE : DInt := 0;
+    STEP_LOAD_START : DInt := 1000;
+    STEP_LOAD_WAIT_CLAMP : DInt := 1010;
+    STEP_DONE : DInt := 50000;
+    STEP_ERR_GENERIC : DInt := 60000;
+    STEP_ERR_TIMEOUT : DInt := 60100;
+    STEP_ERR_SAFETY : DInt := 60200;
+    STATUS_DONE : Word := 16#0000;
+    STATUS_IDLE : Word := 16#7000;
+    STATUS_ACTIVE : Word := 16#7002;
+    ERR_TIMEOUT : Word := 16#8401;
+    ERR_SAFETY_TRIP : Word := 16#8402;
+    ERR_UNDEFINED_STATE : Word := 16#8600;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright <Company> 2026
+    //-----------------------------------------------------------------------
+    // Title:             TemplateSequence
+    // Comment/Function:  Clean-Code sequence template (CC023, CC024, CC025)
+    // Library/Family:    Templates
+    // Author:            Controls Engineering
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      OB1 / cyclic call
+    // Requirements:      None
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-24 | Controls Eng.    | Initial template
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization and supervision
+    // Safe defaults every scan prevent sticky actuator commands (CC016)
+    #tempCloseClamp := FALSE;
+    #tempRunStepTimer := FALSE;
+    #tempAbortToSafetyFault := NOT #isSafetyOk AND (#statStep <> #STEP_IDLE);
+  END_REGION
+
+  REGION State machine
+    // Single authoritative state-mutation point (CC025)
+    IF #tempAbortToSafetyFault THEN
+      #statStep := #STEP_ERR_SAFETY;
+      #statStatus := #ERR_SAFETY_TRIP;
+    ELSE
+      CASE #statStep OF
+        #STEP_IDLE:
+          REGION ===== 0-999: IDLE / INITIALIZATION =====
+            #statStatus := #STATUS_IDLE;
+            IF #execute AND #isSafetyOk THEN
+              #statStep := #STEP_LOAD_START;
+              #statStatus := #STATUS_ACTIVE;
+            END_IF;
+          END_REGION
+
+        #STEP_LOAD_START:
+          REGION ===== 1000-1999: LOAD =====
+            #tempCloseClamp := TRUE;
+            #statStep := #STEP_LOAD_WAIT_CLAMP;
+          END_REGION
+
+        #STEP_LOAD_WAIT_CLAMP:
+          #tempCloseClamp := TRUE;
+          #tempRunStepTimer := TRUE;
+          IF #isClampClosed THEN
+            #statStep := #STEP_DONE;
+            #statStatus := #STATUS_DONE;
+          ELSIF #instStepTimer.Q THEN
+            #statStep := #STEP_ERR_TIMEOUT;
+            #statStatus := #ERR_TIMEOUT;
+          END_IF;
+
+        #STEP_DONE:
+          REGION ===== 50000: SEQUENCE DONE =====
+            #tempCloseClamp := TRUE;
+            IF NOT #execute THEN
+              #statStep := #STEP_IDLE;
+              #statStatus := #STATUS_IDLE;
+            END_IF;
+          END_REGION
+
+        #STEP_ERR_GENERIC,
+        #STEP_ERR_TIMEOUT,
+        #STEP_ERR_SAFETY:
+          REGION ===== 60000-65000: ERROR HANDLING =====
+            IF #resetError AND #isSafetyOk THEN
+              #statStep := #STEP_IDLE;
+              #statStatus := #STATUS_IDLE;
+            END_IF;
+          END_REGION
+
+        ELSE
+          #statStep := #STEP_ERR_GENERIC;
+          #statStatus := #ERR_UNDEFINED_STATE;
+      END_CASE;
+    END_IF;
+  END_REGION
+
+  REGION Timers
+    // Unconditional cyclic invocation (CC015)
+    #instStepTimer(IN := #tempRunStepTimer,
+                   PT := #stepTimeout);
+  END_REGION
+
+  REGION Output mapping
+    // Expose semantic phase booleans so callers never inspect statStep (CC024)
+    #isIdle := (#statStep = #STEP_IDLE);
+    #isLoading := (#statStep >= #STEP_LOAD_START) AND (#statStep <= #STEP_LOAD_WAIT_CLAMP);
+    #isDone := (#statStep = #STEP_DONE);
+    #error := (#statStep >= #STEP_ERR_GENERIC);
+    #status := #statStatus;
+    #closeClamp := #tempCloseClamp;
+  END_REGION
+END_FUNCTION_BLOCK

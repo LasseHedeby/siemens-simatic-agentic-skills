@@ -1,0 +1,179 @@
+TYPE "typeDiagnostics"
+VERSION : 0.1
+  STRUCT
+    status : Word;
+    subfunctionStatus : DWord;
+    stateNumber : DInt;
+  END_STRUCT;
+END_TYPE
+
+FUNCTION_BLOCK "TemplateAsyncExecute"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    execute : Bool;
+    timeoutDuration : Time := T#5s;
+  END_VAR
+
+  VAR_OUTPUT
+    done : Bool;
+    busy : Bool;
+    error : Bool;
+    status : Word := 16#7000;
+    diagnostics : "typeDiagnostics";
+  END_VAR
+
+  VAR
+    statExecuteOld : Bool;
+    statDone : Bool;
+    statBusy : Bool;
+    statError : Bool;
+    statStatus : Word := 16#7000;
+    statStep : DInt := 0;
+    statDiagnostics : "typeDiagnostics";
+    instTimeoutTimer {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+  END_VAR
+
+  VAR_TEMP
+    tempExecuteRisingEdge : Bool;
+    tempIsTimerActive : Bool;
+  END_VAR
+
+  VAR CONSTANT
+    STEP_IDLE : DInt := 0;
+    STEP_START : DInt := 1000;
+    STEP_EXECUTE : DInt := 1010;
+    STEP_DONE : DInt := 50000;
+    STEP_ERR_GENERIC : DInt := 60000;
+    STEP_ERR_TIMEOUT : DInt := 60100;
+    STATUS_EXECUTION_FINISHED : Word := 16#0000;
+    STATUS_NO_CALL : Word := 16#7000;
+    STATUS_FIRST_CALL : Word := 16#7001;
+    STATUS_SUBSEQUENT_CALL : Word := 16#7002;
+    ERR_INVALID_PARAMETER : Word := 16#8200;
+    ERR_EXECUTION_TIMEOUT : Word := 16#8401;
+    ERR_UNDEFINED_STATE : Word := 16#8600;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright <Company> 2026
+    //-----------------------------------------------------------------------
+    // Title:             TemplateAsyncExecute
+    // Comment/Function:  PLCopen single-shot asynchronous FB template (execute)
+    // Library/Family:    Templates
+    // Author:            Controls Engineering
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      OB1 / cyclic call
+    // Requirements:      typeDiagnostics
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-24 | Controls Eng.    | Initial template
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Edge detection and initialization
+    #tempExecuteRisingEdge := #execute AND NOT #statExecuteOld;
+    #statExecuteOld := #execute;
+    #tempIsTimerActive := FALSE;
+  END_REGION
+
+  REGION Trigger handling
+    IF #tempExecuteRisingEdge AND NOT #statBusy THEN
+      // Clear previous diagnostics on each new command (PLC-DA012)
+      #statDone := FALSE;
+      #statBusy := TRUE;
+      #statError := FALSE;
+      #statStatus := #STATUS_FIRST_CALL;
+      #statDiagnostics.status := #STATUS_NO_CALL;
+      #statDiagnostics.subfunctionStatus := 16#0000_0000;
+      #statDiagnostics.stateNumber := #STEP_IDLE;
+
+      IF #timeoutDuration <= T#0ms THEN
+        #statBusy := FALSE;
+        #statError := TRUE;
+        #statStatus := #ERR_INVALID_PARAMETER;
+        #statDiagnostics.status := #ERR_INVALID_PARAMETER;
+        #statDiagnostics.stateNumber := #STEP_IDLE;
+        #statStep := #STEP_IDLE;
+      ELSE
+        #statStep := #STEP_START;
+      END_IF;
+    ELSIF #statBusy THEN
+      #statStatus := #STATUS_SUBSEQUENT_CALL;
+    ELSIF NOT #execute THEN
+      #statDone := FALSE;
+      #statError := FALSE;
+      #statStatus := #STATUS_NO_CALL;
+    END_IF;
+  END_REGION
+
+  REGION State machine
+    CASE #statStep OF
+      #STEP_IDLE:
+        REGION ===== 0-999: IDLE =====
+          #tempIsTimerActive := FALSE;
+        END_REGION
+
+      #STEP_START:
+        REGION ===== 1000-1999: EXECUTION =====
+          #tempIsTimerActive := TRUE;
+          #statStep := #STEP_EXECUTE;
+        END_REGION
+
+      #STEP_EXECUTE:
+        #tempIsTimerActive := TRUE;
+        IF #instTimeoutTimer.Q THEN
+          #statStep := #STEP_ERR_TIMEOUT;
+        END_IF;
+
+      #STEP_DONE:
+        REGION ===== 50000: DONE =====
+          #statBusy := FALSE;
+          #statDone := TRUE;
+          #statStatus := #STATUS_EXECUTION_FINISHED;
+          #statStep := #STEP_IDLE;
+        END_REGION
+
+      #STEP_ERR_TIMEOUT:
+        REGION ===== 60000-65000: ERROR HANDLING =====
+          #statBusy := FALSE;
+          #statError := TRUE;
+          #statStatus := #ERR_EXECUTION_TIMEOUT;
+          #statDiagnostics.status := #ERR_EXECUTION_TIMEOUT;
+          #statDiagnostics.stateNumber := #statStep;
+          #statStep := #STEP_IDLE;
+        END_REGION
+
+      #STEP_ERR_GENERIC:
+        #statBusy := FALSE;
+        #statError := TRUE;
+        #statStatus := #ERR_UNDEFINED_STATE;
+        #statDiagnostics.status := #ERR_UNDEFINED_STATE;
+        #statDiagnostics.stateNumber := #statStep;
+        #statStep := #STEP_IDLE;
+
+      ELSE
+        #statStep := #STEP_ERR_GENERIC;
+    END_CASE;
+  END_REGION
+
+  REGION Timers
+    // Invoked unconditionally every scan to prevent frozen elapsed time (CC015)
+    #instTimeoutTimer(IN := #tempIsTimerActive,
+                      PT := #timeoutDuration);
+  END_REGION
+
+  REGION Output mapping
+    // Single authoritative write per output parameter (PLC-DA008, CC016)
+    #done := #statDone;
+    #busy := #statBusy;
+    #error := #statError;
+    #status := #statStatus;
+    #diagnostics := #statDiagnostics;
+  END_REGION
+END_FUNCTION_BLOCK

@@ -1,0 +1,21 @@
+# Third-party Siemens PDF manuals (download directly from Siemens SIOS; do not commit copyrighted PDFs)
+docs/*.pdf
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Generated audit outputs
+*.audit.json
+*.audit.md
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~

@@ -1,0 +1,127 @@
+//===========================================================================
+// Standard-Side Coupling Interface Example (Non-Safety SCL)
+// Reference: Siemens Safety Guideline V1.6 (109750255) Sec. 3.7
+//
+// IMPORTANT:
+// - This file illustrates ONLY the Standard-program side of the
+//   Standard <-> Safety coupling DB architecture.
+// - All fail-safe (F-FB/F-FC/F-DB) logic MUST be engineered in F-LAD/F-FBD
+//   and reviewed/approved by a qualified human safety engineer.
+// - When using Safety Units (TIA V18+), mark both coupling DBs as Published.
+// - Use ONE dedicated coupling DB pair per F-runtime group.
+// - Ensure "Writable from HMI/OPC UA" is DISABLED on all F-tags (Sec. 4.2).
+//===========================================================================
+
+TYPE "typeStandardToSafetyZone1"
+VERSION : 0.1
+  STRUCT
+    requestSafetyReset : Bool;
+    requestReintegrationAck : Bool;
+    isSetupModeSelected : Bool;
+  END_STRUCT;
+END_TYPE
+
+TYPE "typeSafetyToStandardZone1"
+VERSION : 0.1
+  STRUCT
+    isEmergencyStopReleased : Bool;
+    isSafetyDoorZone1Released : Bool;
+    isZone1MotionReleased : Bool;
+    isReintegrationRequired : Bool;
+    hasPassivatedIo : Bool;
+  END_STRUCT;
+END_TYPE
+
+DATA_BLOCK "CouplingStdToSafetyRtGroup1"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR
+    zone1 : "typeStandardToSafetyZone1";
+  END_VAR
+BEGIN
+END_DATA_BLOCK
+
+DATA_BLOCK "CouplingSafetyToStdRtGroup1"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR
+    zone1 : "typeSafetyToStandardZone1";
+  END_VAR
+BEGIN
+END_DATA_BLOCK
+
+FUNCTION_BLOCK "SafetyCouplingZone1"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    hmiResetButton : Bool;
+    hmiReintegrateButton : Bool;
+    setupModeKeySwitch : Bool;
+    safetyFeedback : "typeSafetyToStandardZone1";
+  END_VAR
+
+  VAR_OUTPUT
+    toSafety : "typeStandardToSafetyZone1";
+    isZone1Released : Bool;
+    isOperatorResetRequired : Bool;
+    hasSafetyIoFault : Bool;
+  END_VAR
+
+  VAR
+    instResetRisingEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+    instReintRisingEdge {InstructionName := 'R_TRIG'; LibVersion := '1.0'} : R_TRIG;
+    instResetPulse {InstructionName := 'TP_TIME'; LibVersion := '1.0'} : TP_TIME;
+    instReintPulse {InstructionName := 'TP_TIME'; LibVersion := '1.0'} : TP_TIME;
+  END_VAR
+
+  VAR CONSTANT
+    // Hold handshake pulse long enough to span at least 2 F-runtime cycles
+    HANDSHAKE_PULSE_DURATION : Time := T#300ms;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright <Company> 2026
+    //-----------------------------------------------------------------------
+    // Title:             SafetyCouplingZone1
+    // Comment/Function:  Buffers HMI commands for Standard->Safety coupling DB
+    //                    and surfaces Safety->Standard release/diagnostic flags
+    // Author:            Controls Engineering
+    // Tested on System:  SIMATIC S7-1500F
+    // Engineering:       TIA Portal
+    // Restrictions:      Standard program only; F-logic reviewed separately
+    // Requirements:      Dedicated per-runtime-group coupling DBs (Sec. 3.7)
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-24 | Controls Eng.    | Initial reference
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Edge detection and pulse shaping
+    // Unconditional cyclic invocation of edge detectors and timers (CC015)
+    #instResetRisingEdge(CLK := #hmiResetButton);
+    #instReintRisingEdge(CLK := #hmiReintegrateButton);
+
+    // Shape HMI button pulses so the F-runtime group samples cleanly
+    #instResetPulse(IN := #instResetRisingEdge.Q,
+                    PT := #HANDSHAKE_PULSE_DURATION);
+    #instReintPulse(IN := #instReintRisingEdge.Q,
+                    PT := #HANDSHAKE_PULSE_DURATION);
+  END_REGION
+
+  REGION Output mapping
+    // Single authoritative write per output parameter (PLC-DA008, CC016)
+    #toSafety.requestSafetyReset := #instResetPulse.Q;
+    #toSafety.requestReintegrationAck := #instReintPulse.Q;
+    #toSafety.isSetupModeSelected := #setupModeKeySwitch;
+
+    #isZone1Released := #safetyFeedback.isEmergencyStopReleased AND
+                        #safetyFeedback.isSafetyDoorZone1Released AND
+                        #safetyFeedback.isZone1MotionReleased;
+    #isOperatorResetRequired := #safetyFeedback.isReintegrationRequired;
+    #hasSafetyIoFault := #safetyFeedback.hasPassivatedIo;
+  END_REGION
+END_FUNCTION_BLOCK

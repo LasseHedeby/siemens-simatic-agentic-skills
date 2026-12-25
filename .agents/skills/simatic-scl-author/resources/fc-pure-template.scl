@@ -1,0 +1,95 @@
+FUNCTION "CalculateBoundedAverage" : Real
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    startIndex : DInt;
+    endIndex : DInt;
+  END_VAR
+
+  VAR_OUTPUT
+    error : Bool;
+    status : Word;
+  END_VAR
+
+  VAR_IN_OUT
+    values : Array[*] OF Real;
+  END_VAR
+
+  VAR_TEMP
+    tempLower : DInt;
+    tempUpper : DInt;
+    tempIdx : DInt;
+    tempCount : DInt;
+    tempSum : LReal;
+    tempResult : Real;
+    tempError : Bool;
+    tempStatus : Word;
+  END_VAR
+
+  VAR CONSTANT
+    STATUS_OK : Word := 16#0000;
+    ERR_INVALID_RANGE : Word := 16#8201;
+    MIN_DIVISOR : LReal := 0.5;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright <Company> 2026
+    //-----------------------------------------------------------------------
+    // Title:             CalculateBoundedAverage
+    // Comment/Function:  Pure FC computing average over a guarded ARRAY[*] slice
+    // Library/Family:    Templates
+    // Author:            Controls Engineering
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      Pure FC — zero global DB or I/O side effects (CC011)
+    // Requirements:      None
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-24 | Controls Eng.    | Initial template
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Initialization and boundary validation
+    #tempLower := LOWER_BOUND(ARR := #values, DIM := 1);
+    #tempUpper := UPPER_BOUND(ARR := #values, DIM := 1);
+    #tempSum := 0.0;
+    #tempCount := 0;
+    #tempResult := 0.0;
+    #tempError := FALSE;
+    #tempStatus := #STATUS_OK;
+
+    // Guard array boundaries before any indexed access (PLC-SE001, CC019)
+    IF (#startIndex < #tempLower) OR (#endIndex > #tempUpper) OR (#startIndex > #endIndex) THEN
+      #tempError := TRUE;
+      #tempStatus := #ERR_INVALID_RANGE;
+    END_IF;
+  END_REGION
+
+  REGION Computation
+    IF NOT #tempError THEN
+      FOR #tempIdx := #startIndex TO #endIndex DO
+        #tempSum := #tempSum + REAL_TO_LREAL(#values[#tempIdx]);
+        #tempCount := #tempCount + 1;
+      END_FOR;
+
+      // Guard division against zero before converting back to Real (CC018)
+      IF ABS(DINT_TO_LREAL(#tempCount)) > #MIN_DIVISOR THEN
+        #tempResult := LREAL_TO_REAL(#tempSum / DINT_TO_LREAL(#tempCount));
+      ELSE
+        #tempError := TRUE;
+        #tempStatus := #ERR_INVALID_RANGE;
+      END_IF;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    // Single authoritative write per output parameter (PLC-DA008, CC016)
+    #error := #tempError;
+    #status := #tempStatus;
+    #CalculateBoundedAverage := #tempResult;
+  END_REGION
+END_FUNCTION

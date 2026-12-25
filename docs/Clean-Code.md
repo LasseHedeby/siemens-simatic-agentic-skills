@@ -1,0 +1,1105 @@
+# SIMATIC PLC Clean Code Guidelines
+
+**Version:** 1.0 (Initial Document)
+
+## Purpose & Precedence
+
+This document defines **Clean Code** rules and recommendations for SIMATIC S7-1200/S7-1500 PLC software engineering in TIA Portal, focusing strictly on readable, safe, maintainable, and testable IEC 61131-3 / SCL code.
+
+### Precedence
+Whenever a rule in this document conflicts with an official Siemens guideline in `./docs/`, the official Siemens guideline **always takes precedence**:
+1. **Siemens Programming Guideline Safety** (`109750255`, V1.6)
+2. **Siemens Programming Style Guide** (`81318674`, V2.1.0) & **HMI Style Guide** (`81318674`, V1.0)
+3. **Siemens Programming Guideline** (`81318674`, V1.6, where not superseded above)
+4. **This Clean Code Guidelines document** (lowest priority on conflict)
+
+### Definitions
+- **Rule (`MUST`):** Mandatory baseline for readability, safety, and maintainability. Any deviation requires documented justification and formal written approval.
+- **Recommendation (`SHOULD`):** Recommended practice to follow by default; deviations are permitted when justified by clearer design or measurable efficiency.
+
+### Quick-Reference Rule Index
+
+| ID | Level | Title |
+| :--- | :--- | :--- |
+| `CC001` | Rule | English Only |
+| `CC002` | Rule | Meaningful Block Names Without Legacy Type Prefixes |
+| `CC003` | Rule | Descriptive and Semantic Naming |
+| `CC004` | Rule | Avoid Negative Boolean Names (Prevent Double Negatives) |
+| `CC005` | Rule | No Legacy Marker Memory & Proper Data Types |
+| `CC006` | Rule | No Hardcoded Static Values ("Magic Numbers") |
+| `CC007` | Recommendation | Group Related Interface Signals Into UDTs (`type*`) |
+| `CC008` | Recommendation | Decouple Business Logic From Physical Hardware I/O |
+| `CC009` | Rule | Single Responsibility Principle (SRP) |
+| `CC010` | Rule | Avoid Code Duplication (DRY) |
+| `CC011` | Rule | Keep Functions (`FC`) Pure (No Hidden Side Effects) |
+| `CC012` | Recommendation | Limit Block Size & Cognitive Complexity |
+| `CC013` | Recommendation | Flatten Nested Logic (Maximum 3 Nesting Levels) |
+| `CC014` | Rule | Direct Boolean Evaluation |
+| `CC015` | Rule | Call Timers and Edge Detectors Unconditionally Every Scan |
+| `CC016` | Rule | Prevent Sticky Outputs & Write Each Output Once per Scan |
+| `CC017` | Rule | Guard Against Unbounded `WHILE` / `REPEAT` Loops |
+| `CC018` | Rule | Guard Floating-Point Divisions and Equality Checks (`Real`/`LReal`) |
+| `CC019` | Rule | Defensively Guard Dynamic Array Boundaries |
+| `CC020` | Rule | Semantic Array Indexing Over Cryptic Loops |
+| `CC021` | Rule | Organize SCL Code with `REGION` Statements |
+| `CC022` | Rule | Comment the *Why*, Never the *What* — and Delete Dead Code |
+| `CC023` | Recommendation | Universal Organization of Sequence Steps |
+| `CC024` | Rule | Never Reference Internal Sequence Step Numbers Externally |
+| `CC025` | Recommendation | Single State-Mutation Point in State Machines |
+| `CC026` | Rule | Isolated Test Data Blocks (`_TESTING` and `_TESTING_SAFETY`) |
+| `CC027` | Rule | Standardized `TODO` Comments for Pending Work |
+
+---
+
+## 1. Language & Self-Documenting Naming
+
+> **Casing & Structural Prefixes:** Follow Siemens Programming Style Guide V2.1.0 (`NF004`–`NF008`):
+> - TIA objects (Blocks, Global DBs, Software Units, Tag Tables): `UpperCamelCase` (`PascalCase`).
+> - Code elements (Variables, DB elements, Parameters, UDTs, NVTs): `lowerCamelCase`.
+> - Local & type prefixes: formal parameters unprefixed; internal statics `stat*`; external-interface statics `ext*`; temporaries `temp*`; multi/parameter instances `inst*`; single-instance DBs `Inst*`; UDT declarations `type*`; NVT declarations `nvt*`; internal library objects `unpub*`.
+> - Constants & NVT members: `UPPER_SNAKE_CASE`.
+> - **No Hungarian data-type prefixes** (such as `bo`, `r32`, `i16`, `ibo`).
+
+### CC001 — Rule: English Only
+All block names (OB, FB, FC, DB), variables, tags, constants, data types (UDT/NVT), block headers, network titles, and inline comments **MUST** be written exclusively in English (US).
+
+**Incorrect (SCL):**
+```scl
+// Start transportbånd når sikkerhedsdør er lukket
+FUNCTION_BLOCK "BaandStyring"
+VAR_INPUT
+  startKnap : Bool;
+  sikkerhedsDoerLukket : Bool;
+END_VAR
+VAR_OUTPUT
+  motorKoerer : Bool;
+END_VAR
+BEGIN
+  #motorKoerer := #startKnap AND #sikkerhedsDoerLukket;
+END_FUNCTION_BLOCK
+```
+
+**Correct (SCL):**
+```scl
+// Start conveyor when safety door is closed
+FUNCTION_BLOCK "ConveyorControl"
+VAR_INPUT
+  startCommand : Bool;
+  isSafetyDoorClosed : Bool;
+END_VAR
+VAR_OUTPUT
+  isMotorRunning : Bool;
+END_VAR
+BEGIN
+  #isMotorRunning := #startCommand AND #isSafetyDoorClosed;
+END_FUNCTION_BLOCK
+```
+
+---
+
+### CC002 — Rule: Meaningful Block Names Without Legacy Type Prefixes
+All program blocks (FB, FC, DB, OB) **MUST**:
+1. **Omit block-type prefixes:** Never prefix block names with `FB_`, `FC_`, `DB_`, `FB`, `FC`, or `DB` (TIA Portal icons and metadata already denote block type).
+2. **Describe purpose, not placeholders:** Vague or generic names (e.g., `Block1`, `MyFB`, `Test`) are prohibited.
+3. **Avoid trailing differentiation numbers:** Do not distinguish blocks by trailing numbers alone (e.g., `MotorControl1`, `MotorControl2`); use descriptive functional suffixes instead (e.g., `MotorControlInfeed`, `MotorControlOutfeed`).
+4. **Avoid undocumented abbreviations:** Prefer complete English words; allow only standard industrial abbreviations (e.g., `PID`, `VFD`, `OPC`, `HMI`) or formally documented terms.
+
+**Incorrect (SCL):**
+```scl
+FUNCTION_BLOCK "FB_MotorCtrl1"
+BEGIN
+  // Legacy FB_ prefix, undocumented abbreviation, trailing number
+END_FUNCTION_BLOCK
+
+FUNCTION "FC_Calc" : Real
+BEGIN
+  // Legacy FC_ prefix, vague name
+END_FUNCTION
+
+DATA_BLOCK "DB_MyData"
+VAR
+  val1 : Real;
+END_VAR
+BEGIN
+END_DATA_BLOCK
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION_BLOCK "MotorControlInfeed"
+BEGIN
+  // Descriptive UpperCamelCase name, no block-type prefix
+END_FUNCTION_BLOCK
+
+FUNCTION "CalculateCycleTime" : LReal
+BEGIN
+  // Clear verb-noun functional name
+END_FUNCTION
+
+DATA_BLOCK "RecipeParameters"
+VAR
+  targetVelocity : Real;
+END_VAR
+BEGIN
+END_DATA_BLOCK
+```
+
+---
+
+### CC003 — Rule: Descriptive and Semantic Naming
+All variables, tags, parameters, and blocks **MUST** be self-documenting, pronounceable, and searchable:
+- **Booleans (binary state / true-false question):** Use helping verbs `is`, `has`, or `can` (e.g., `isSafetyDoorClosed`, `hasItemArrived`, `canCycleStart`), or clear state adjectives (e.g., `conveyorRunning`, `mutingActive`).
+- **Numeric & Data Values (nouns / noun phrases):** Name physical quantities, measurements, and settings as nouns (e.g., `actualVelocity`, `cycleCounter`, `targetTemperature`).
+- **Commands & Triggers (verb-noun):** Combine an active verb with a target noun (e.g., `enableConveyor`, `resetAlarm`, `extendActuator`), aligned with PLCopen `enable` / `execute` conventions.
+- **Pronounceable & Searchable:** Avoid vowel-less contractions or cryptic shorthand (`clashDetected`, not `clshDtc`).
+- **Symmetric Opposing Pairs:**
+  - `start` / `stop` *(not `start` / `deactivate`)*
+  - `minimum` / `maximum` *(not `min` / `maxVal`)*
+  - `extend` / `retract` *(not `extend` / `goBack`)*
+  - `open` / `close` *(not `open` / `shut`)*
+- **One Word per Concept (Standardized Verbs):**
+  - `Get` — retrieve a value *(not `Fetch`, `Retrieve`, `Read`)*
+  - `Set` — write a parameter *(not `Write`, `Update`, `Change`)*
+  - `Calculate` — mathematical derivation *(not `Compute`, `Determine`)*
+  - `Reset` — clear a state, counter, or alarm *(not `Clear`, `Zero`, `Acknowledge`)*
+  - `Convert` — type or unit conversion *(not `Change`, `Alter`, `Shift`)*
+
+**Incorrect (SCL):**
+```scl
+FUNCTION_BLOCK "BadConveyorInterface"
+VAR_INPUT
+  boStart : Bool;        // Hungarian prefix
+  deactivate : Bool;     // Asymmetric pair with start
+  clshDtc : Bool;        // Unpronounceable abbreviation
+  min : Real;            // Asymmetric with maxVal
+  maxVal : Real;
+  goBack : Bool;         // Asymmetric with extend
+END_VAR
+VAR_TEMP
+  tempVal : Real;
+END_VAR
+BEGIN
+  #tempVal := "FetchVelocity"();       // Inconsistent verb (use Get)
+  "WriteSpeedLimit"(limit := #maxVal); // Inconsistent verb (use Set)
+  "ClearAlarm"();                      // Inconsistent verb (use Reset)
+END_FUNCTION_BLOCK
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION_BLOCK "ConveyorInterface"
+VAR_INPUT
+  startConveyor : Bool;
+  stopConveyor : Bool;
+  isClashDetected : Bool;
+  minimumVelocity : Real;
+  maximumVelocity : Real;
+  extendActuator : Bool;
+  retractActuator : Bool;
+END_VAR
+VAR_TEMP
+  tempActualVelocity : Real;
+END_VAR
+BEGIN
+  #tempActualVelocity := "GetVelocity"();
+  "SetSpeedLimit"(velocityLimit := #maximumVelocity);
+  "ResetAlarm"();
+END_FUNCTION_BLOCK
+```
+
+---
+
+### CC004 — Rule: Avoid Negative Boolean Names (Prevent Double Negatives)
+Boolean variables and parameters **MUST** be named positively (`isReady`, `isDriveEnabled`, `isDoorClosed`) rather than negatively (`isNotReady`, `disableDrive`, `noError`) to eliminate error-prone double negatives in conditional logic.
+
+**Incorrect (SCL):**
+```scl
+IF NOT #isNotReady AND NOT #disableConveyor AND #noFaultDetected THEN
+  #preventMotion := FALSE;
+END_IF;
+```
+
+**Correct (SCL):**
+```scl
+IF #isReady AND #isConveyorEnabled AND NOT #hasFault THEN
+  #allowMotion := TRUE;
+END_IF;
+```
+
+---
+
+## 2. Data Integrity, Constants & Interfaces
+
+### CC005 — Rule: No Legacy Marker Memory & Proper Data Types
+- **Prohibit Marker Memory:** Legacy Siemens bit memory (`%M`, `%MB`, `%MW`, `%MD`) is strictly prohibited.
+- **Use Optimized Global DBs & Local Interfaces:** Store shared global state in optimized Global Data Blocks and exchange data with reusable blocks via formal parameters (`Input`, `Output`, `InOut`) rather than direct global accesses (`PLC-RU004`, `PLC-DA005`).
+- **Use Purpose-Built Data Types:** Always select the native data type intended for the value (`Bool`, `Real`/`LReal`, `Time`/`LTime`, `DInt`, etc.).
+
+**Incorrect (SCL):**
+```scl
+// Uses legacy marker memory and wrong data types (Int as Bool / timeout)
+IF %M10.0 AND (%MW20 = 1) THEN
+  %MD30 := 5000; // Timeout stored as raw DWord/Int in M-memory
+END_IF;
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION_BLOCK "ProcessMonitor"
+VAR_INPUT
+  isSystemReady : Bool;
+  isPartPresent : Bool;
+  startDelay : Time;
+END_VAR
+VAR
+  instStartTimer : TON_TIME;
+END_VAR
+BEGIN
+  #instStartTimer(IN := #isSystemReady AND #isPartPresent,
+                  PT := #startDelay);
+END_FUNCTION_BLOCK
+```
+
+---
+
+### CC006 — Rule: No Hardcoded Static Values ("Magic Numbers")
+Programmers **MUST** declare and reference named constants (`UPPER_SNAKE_CASE`) or Named Value Data Types (`nvt*`) instead of embedding bare numeric or duration literals inside logic whenever the code itself does not make the meaning unmistakable.
+
+**Incorrect (SCL):**
+```scl
+IF (#actualTemperature > 85.5) OR (#retryCount >= 3) THEN
+  #instCooldownTimer(IN := TRUE, PT := T#12s);
+  #status := 16#8401;
+END_IF;
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION_BLOCK "ThermalSupervisor"
+VAR CONSTANT
+  MAX_ALLOWED_TEMPERATURE : Real := 85.5;
+  MAX_RETRY_ATTEMPTS : DInt := 3;
+  COOLDOWN_DURATION : Time := T#12s;
+  ERR_OVERTEMPERATURE : Word := 16#8401;
+END_VAR
+BEGIN
+  IF (#actualTemperature > #MAX_ALLOWED_TEMPERATURE) OR
+     (#retryCount >= #MAX_RETRY_ATTEMPTS) THEN
+    #instCooldownTimer(IN := TRUE, PT := #COOLDOWN_DURATION);
+    #status := #ERR_OVERTEMPERATURE;
+  END_IF;
+END_FUNCTION_BLOCK
+```
+
+---
+
+### CC007 — Recommendation: Group Related Interface Signals Into UDTs (`type*`)
+When a block interface grows beyond roughly 8–10 loose scalar parameters, cohesive groups of signals **SHOULD** be bundled into PLC Data Types (`type*` per `PLC-NF007`, `PLC-DA004`, `PLC-DA007`) and passed cleanly via `Input`/`Output` or `InOut` (`PLC-PE003` for larger structures). This eliminates "parameter soup" and simplifies future interface extensions.
+
+**Incorrect (SCL):**
+```scl
+// "Parameter soup": 12+ loose scalar pins on every call
+#instDrive(enable := #statEn,
+           start := #statStart,
+           stop := #statStop,
+           jogFwd := #statJogFwd,
+           jogRev := #statJogRev,
+           reset := #statReset,
+           targetVel := #statVel,
+           accel := #statAccel,
+           decel := #statDecel,
+           running => #statRun,
+           actualVel => #statActVel,
+           fault => #statFault,
+           faultCode => #statCode);
+```
+
+**Correct (SCL):**
+```scl
+TYPE "typeDriveCommand"
+STRUCT
+  enable : Bool;
+  start : Bool;
+  stop : Bool;
+  reset : Bool;
+  targetVelocity : Real;
+  acceleration : Real;
+END_STRUCT;
+END_TYPE
+
+TYPE "typeDriveStatus"
+STRUCT
+  isRunning : Bool;
+  actualVelocity : Real;
+  error : Bool;
+  status : Word;
+END_STRUCT;
+END_TYPE
+
+// Clean, extensible call site:
+#instDrive(command := #statDriveCommand,
+           status => #statDriveStatus);
+```
+
+---
+
+### CC008 — Recommendation: Decouple Business Logic From Physical Hardware I/O
+Sequence, control, and algorithm FBs **SHOULD NOT** reference raw PLC hardware I/O tags directly. Map physical inputs and outputs in a dedicated I/O mapping layer and pass logical signals through formal block parameters (`PLC-RU007`). This keeps logic hardware-independent and immediately unit-testable in PLCSIM.
+
+**Incorrect (SCL):**
+```scl
+// Business logic tightly coupled to specific physical PLC I/O tags
+FUNCTION_BLOCK "StationClamping"
+BEGIN
+  IF "i111K2PartSensor" AND NOT "i111K2ClampOpen" THEN
+    "q111K2ClampValve" := TRUE;
+  END_IF;
+END_FUNCTION_BLOCK
+```
+
+**Correct (SCL):**
+```scl
+// Hardware-independent FB — easily tested with simulated inputs
+FUNCTION_BLOCK "StationClamping"
+VAR_INPUT
+  isPartDetected : Bool;
+  isClampOpen : Bool;
+END_VAR
+VAR_OUTPUT
+  closeClampValve : Bool;
+END_VAR
+BEGIN
+  #closeClampValve := #isPartDetected AND NOT #isClampOpen;
+END_FUNCTION_BLOCK
+
+// Caller (dedicated I/O mapping layer) binds physical signals:
+#instClamping(isPartDetected := "partSensorStation1",
+              isClampOpen := "clampOpenSensorStation1",
+              closeClampValve => "clampValveStation1");
+```
+
+---
+
+## 3. Modularity, Purity & Complexity
+
+### CC009 — Rule: Single Responsibility Principle (SRP)
+Every Function (FC) and Function Block (FB) **MUST** have a single, focused responsibility ("do one thing and do it well"). High-complexity "God Blocks" combining unrelated concerns (e.g., sequencing, motion, scaling, and alarm logging in one monolithic FB) are prohibited.
+
+**Incorrect (SCL):**
+```scl
+// "God Block" doing sensor scaling, sequencing, drive control, and recipe math
+FUNCTION_BLOCK "RunWholeMachine"
+BEGIN
+  // 1. Scale 12 analog sensors inline...
+  // 2. Run 40-step packaging sequence...
+  // 3. Control 6 servo drives directly...
+  // 4. Calculate OEE and format HMI alarm strings...
+END_FUNCTION_BLOCK
+```
+
+**Correct (SCL):**
+```scl
+// Focused coordinator delegating single responsibilities to dedicated FBs/FCs
+FUNCTION_BLOCK "InfeedSequence"
+VAR
+  instConveyorDrive : "DriveControl";
+  instAlarmHandler : "AlarmManager";
+END_VAR
+VAR_TEMP
+  tempScaledPressure : Real;
+END_VAR
+BEGIN
+  #tempScaledPressure := "ScaleAnalogInput"(rawValue := #rawPressure,
+                                            minimumValue := #MIN_PRESSURE_BAR,
+                                            maximumValue := #MAX_PRESSURE_BAR);
+  #instConveyorDrive(enable := #statRunDrive,
+                     targetVelocity := #statTargetVelocity);
+  #instAlarmHandler(hasFault := #instConveyorDrive.error,
+                    faultCode := #instConveyorDrive.status);
+END_FUNCTION_BLOCK
+```
+
+---
+
+### CC010 — Rule: Avoid Code Duplication (DRY)
+Programmers **MUST NOT** copy and paste identical mathematical formulas, scaling calculations, state handling, or communication logic across blocks. Logic executed in more than one place **MUST** be encapsulated in a reusable, parameter-driven FC or FB.
+
+**Incorrect (SCL):**
+```scl
+// Same linear scaling formula copy-pasted for three different sensors
+#tempTempC := (INT_TO_REAL(#rawTemp) / 27648.0) * (150.0 - 0.0) + 0.0;
+#tempPressBar := (INT_TO_REAL(#rawPress) / 27648.0) * (10.0 - 0.0) + 0.0;
+#tempFlowLpm := (INT_TO_REAL(#rawFlow) / 27648.0) * (50.0 - 0.0) + 0.0;
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION "ScaleAnalogInput" : Real
+VAR_INPUT
+  rawValue : Int;
+  minimumValue : Real;
+  maximumValue : Real;
+END_VAR
+VAR CONSTANT
+  ANALOG_MAX_RAW : Real := 27648.0;
+END_VAR
+BEGIN
+  #ScaleAnalogInput := (INT_TO_REAL(#rawValue) / #ANALOG_MAX_RAW) *
+                       (#maximumValue - #minimumValue) + #minimumValue;
+END_FUNCTION
+
+// Caller invokes the single reusable FC:
+#tempTempC := "ScaleAnalogInput"(rawValue := #rawTemp, minimumValue := 0.0, maximumValue := 150.0);
+#tempPressBar := "ScaleAnalogInput"(rawValue := #rawPress, minimumValue := 0.0, maximumValue := 10.0);
+#tempFlowLpm := "ScaleAnalogInput"(rawValue := #rawFlow, minimumValue := 0.0, maximumValue := 50.0);
+```
+
+---
+
+### CC011 — Rule: Keep Functions (`FC`) Pure (No Hidden Side Effects)
+A Function (`FC`) has no persistent instance memory and **MUST** behave as a pure computation: its outputs and return value must depend solely on its formal parameters. An `FC` **MUST NOT** read or mutate global DBs or physical I/O directly. Whenever persistent state or side effects are required, implement a Function Block (`FB`) instead.
+
+**Incorrect (SCL):**
+```scl
+// Hidden global read and hidden global side effect inside an FC
+FUNCTION "CheckOverspeed" : Bool
+BEGIN
+  IF "MachineState".actualVelocity > "MachineConfig".maxVelocity THEN
+    "AlarmData".overspeedLatched := TRUE; // Hidden side effect!
+    #CheckOverspeed := TRUE;
+  ELSE
+    #CheckOverspeed := FALSE;
+  END_IF;
+END_FUNCTION
+```
+
+**Correct (SCL):**
+```scl
+// Pure FC: deterministic, zero hidden dependencies, trivially unit-testable
+FUNCTION "IsOverspeed" : Bool
+VAR_INPUT
+  actualVelocity : Real;
+  maximumVelocity : Real;
+END_VAR
+BEGIN
+  #IsOverspeed := #actualVelocity > #maximumVelocity;
+END_FUNCTION
+```
+
+---
+
+### CC012 — Recommendation: Limit Block Size & Cognitive Complexity
+Individual FBs and FCs **SHOULD** remain concise and scannable on the factory floor — target roughly **≤ 200 executable lines of SCL** and **≤ 5–7 top-level `REGION`s**. When a block exceeds this size or accumulates multiple sub-concerns, extract cohesive helper FCs or multi-instance sub-FBs.
+
+**Incorrect (SCL):**
+```scl
+// 650-line monolithic FB with 18 regions mixing parsing, motion math,
+// buffering, diagnostics, and HMI formatting in one scrolling file
+FUNCTION_BLOCK "PackagingStation"
+BEGIN
+  // ... 650 lines of intertwined SCL ...
+END_FUNCTION_BLOCK
+```
+
+**Correct (SCL):**
+```scl
+// Concise coordinator FB (< 150 lines) delegating cohesive sub-tasks
+FUNCTION_BLOCK "PackagingStation"
+VAR
+  instProductBuffer : "ProductQueue";
+  instSealingSequence : "SealingSequence";
+  instRejectControl : "RejectActuator";
+END_VAR
+BEGIN
+  REGION Product queue
+    #instProductBuffer(enable := #enable, hasNewItem := #hasItemArrived);
+  END_REGION
+
+  REGION Sealing sequence
+    #instSealingSequence(execute := #instProductBuffer.isItemReady);
+  END_REGION
+
+  REGION Reject handling
+    #instRejectControl(triggerReject := #instSealingSequence.hasQualityFault);
+  END_REGION
+END_FUNCTION_BLOCK
+```
+
+---
+
+### CC013 — Recommendation: Flatten Nested Logic (Maximum 3 Nesting Levels)
+Nested SCL control structures (`IF-THEN`, `FOR`, `WHILE`) **SHOULD NOT** exceed **3 levels of depth**. Flatten deep logic ("arrow code") by using `CASE` statements (with a mandatory `ELSE` branch), extracting helper Booleans (`temp*`), or delegating sub-tasks to helper FCs/FBs.
+
+**Incorrect (SCL):**
+```scl
+// 5 levels of nesting ("arrow" anti-pattern)
+IF #isAutoMode THEN
+  IF #isSafetyOk THEN
+    IF #hasItemArrived THEN
+      IF NOT #isOutputFull THEN
+        IF #actualTemperature <= #MAX_TEMPERATURE THEN
+          #startTransfer := TRUE;
+        END_IF;
+      END_IF;
+    END_IF;
+  END_IF;
+END_IF;
+```
+
+**Correct (SCL):**
+```scl
+// Flattened with descriptive helper Booleans (1 nesting level)
+#tempIsMachineReady := #isAutoMode AND #isSafetyOk;
+#tempIsTemperatureOk := #actualTemperature <= #MAX_TEMPERATURE;
+#tempCanTransfer := #tempIsMachineReady AND #hasItemArrived AND
+                    NOT #isOutputFull AND #tempIsTemperatureOk;
+
+IF #tempCanTransfer THEN
+  #startTransfer := TRUE;
+END_IF;
+```
+
+---
+
+## 4. Cyclic Execution, Control Flow & Arithmetic Safety
+
+### CC014 — Rule: Direct Boolean Evaluation
+Evaluate Boolean expressions directly in conditional statements (`IF`, `WHILE`, `REPEAT`) without comparing against literal `TRUE` or `FALSE`.
+
+**Incorrect (SCL):**
+```scl
+IF (#isSensorActive = TRUE) AND (#isFaultPresent = FALSE) THEN
+  #canCycleStart := TRUE;
+ELSIF #isEmergencyStopped = TRUE THEN
+  #canCycleStart := FALSE;
+END_IF;
+```
+
+**Correct (SCL):**
+```scl
+IF #isSensorActive AND NOT #isFaultPresent THEN
+  #canCycleStart := TRUE;
+ELSIF #isEmergencyStopped THEN
+  #canCycleStart := FALSE;
+END_IF;
+```
+
+---
+
+### CC015 — Rule: Call Timers and Edge Detectors Unconditionally Every Scan
+IEC timers (`TON`, `TOF`, `TP`) and edge detectors (`R_TRIG`, `F_TRIG`) **MUST** be called unconditionally on every PLC scan cycle — never inside conditional `IF` or `CASE` branches. Skipping a call freezes the internal elapsed time or misses the falling edge required to re-arm a trigger. Compute their input condition in logic and invoke all timer/edge instances unconditionally in a dedicated `REGION`.
+
+**Incorrect (SCL):**
+```scl
+// BUG: When #isRunning becomes FALSE, #instDwellTimer is never called again,
+// leaving .Q stuck TRUE or .ET frozen on the next entry!
+IF #isRunning THEN
+  #instDwellTimer(IN := #hasPartArrived, PT := #DWELL_TIME);
+  IF #instDwellTimer.Q THEN
+    #statReleasePart := TRUE;
+  END_IF;
+END_IF;
+```
+
+**Correct (SCL):**
+```scl
+REGION Timers
+  // Called unconditionally every scan; resets cleanly when #isRunning is FALSE
+  #instDwellTimer(IN := #isRunning AND #hasPartArrived,
+                  PT := #DWELL_TIME);
+END_REGION
+
+REGION Control logic
+  IF #isRunning AND #instDwellTimer.Q THEN
+    #statReleasePart := TRUE;
+  ELSE
+    #statReleasePart := FALSE;
+  END_IF;
+END_REGION
+```
+
+---
+
+### CC016 — Rule: Prevent Sticky Outputs & Write Each Output Once per Scan
+Initialize all `temp*` variables and default command states deterministically at the start of each scan (`PLC-SE002`), ensure every conditional path defines the intended state, and assign each `VAR_OUTPUT` parameter **once** in a single `REGION Output mapping` at the bottom of the block (`PLC-DA008`). This eliminates "sticky" outputs left `TRUE` after aborts or state changes.
+
+**Incorrect (SCL):**
+```scl
+// #openValve is written in multiple branches and stays stuck TRUE on fault!
+IF #statStep = #STEP_FILL THEN
+  #openValve := TRUE;
+ELSIF #statStep = #STEP_DRAIN THEN
+  #openValve := FALSE;
+END_IF;
+// Fault step forgets to reset #openValve -> valve stays physically open!
+```
+
+**Correct (SCL):**
+```scl
+REGION Initialization
+  // Safe default every scan prevents sticky outputs
+  #tempOpenValve := FALSE;
+END_REGION
+
+REGION State machine
+  CASE #statStep OF
+    #STEP_FILL:
+      #tempOpenValve := TRUE;
+    #STEP_DRAIN,
+    #STEP_ERR_GENERIC:
+      #tempOpenValve := FALSE;
+    ELSE
+      #statStep := #STEP_ERR_GENERIC;
+  END_CASE;
+END_REGION
+
+REGION Output mapping
+  // Single authoritative write per output parameter
+  #openValve := #tempOpenValve;
+END_REGION
+```
+
+---
+
+### CC017 — Rule: Guard Against Unbounded `WHILE` / `REPEAT` Loops
+In deterministic real-time PLC cycles, an unbounded `WHILE` or `REPEAT` loop can trigger the OB1 cycle-time watchdog and force the CPU into `STOP`. Prefer bounded `FOR` loops with `DInt` indices (`PLC-PE008`). Whenever a `WHILE` or `REPEAT` loop is unavoidable, it **MUST** include an explicit `MAX_ITERATIONS` guard counter and fault/exit handling.
+
+**Incorrect (SCL):**
+```scl
+// Unbounded loop: if #targetId is missing, PLC watchdog triggers CPU STOP
+#tempIdx := 0;
+WHILE #buffer[#tempIdx] <> #targetId DO
+  #tempIdx += 1;
+END_WHILE;
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION_BLOCK "BufferSearch"
+VAR CONSTANT
+  MAX_SEARCH_ITERATIONS : DInt := 100;
+END_VAR
+BEGIN
+  #tempIdx := LOWER_BOUND(ARR := #buffer, DIM := 1);
+  #tempUpper := UPPER_BOUND(ARR := #buffer, DIM := 1);
+  #tempIterations := 0;
+  #tempIsFound := FALSE;
+
+  WHILE (#tempIdx <= #tempUpper) AND
+        NOT #tempIsFound AND
+        (#tempIterations < #MAX_SEARCH_ITERATIONS) DO
+    IF #buffer[#tempIdx] = #targetId THEN
+      #tempIsFound := TRUE;
+    ELSE
+      #tempIdx += 1;
+    END_IF;
+    #tempIterations += 1;
+  END_WHILE;
+END_FUNCTION_BLOCK
+```
+
+---
+
+### CC018 — Rule: Guard Floating-Point Divisions and Equality Checks (`Real`/`LReal`)
+- **Division-by-Zero Guard:** Never divide by a dynamic variable without first verifying `ABS(#divisor) > #EPSILON` (using a named constant) and handling the zero/near-zero case explicitly.
+- **Tolerance-Based Comparisons:** Never compare `Real` or `LReal` values with exact `=` or `<>` due to IEEE 754 rounding; always compare within a named tolerance band (`PLC-SE007`).
+
+**Incorrect (SCL):**
+```scl
+// Exact floating-point equality often fails; unguarded division risks NaN / Inf
+IF #actualPosition = #targetPosition THEN
+  #isInPosition := TRUE;
+END_IF;
+#averageVelocity := #travelDistance / #elapsedSeconds;
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION_BLOCK "MotionMetrics"
+VAR CONSTANT
+  POSITION_TOLERANCE_MM : Real := 0.05;
+  MIN_DIVISOR_SECONDS : Real := 0.001;
+END_VAR
+BEGIN
+  #isInPosition := ABS(#actualPosition - #targetPosition) <= #POSITION_TOLERANCE_MM;
+
+  IF ABS(#elapsedSeconds) > #MIN_DIVISOR_SECONDS THEN
+    #averageVelocity := #travelDistance / #elapsedSeconds;
+    #hasMathError := FALSE;
+  ELSE
+    #averageVelocity := 0.0;
+    #hasMathError := TRUE;
+  END_IF;
+END_FUNCTION_BLOCK
+```
+
+---
+
+## 5. Safe & Readable Array Handling
+
+### CC019 — Rule: Defensively Guard Dynamic Array Boundaries
+Before indexing any array with a dynamic variable (e.g., `#statBuffer[#tempIndex]`), programmers **MUST** explicitly validate that the index lies within legal array bounds using `LOWER_BOUND` and `UPPER_BOUND` (or verified named constants) to prevent out-of-range faults and unplanned CPU stops.
+
+**Incorrect (SCL):**
+```scl
+// Unguarded dynamic index — triggers runtime fault / CPU STOP if out of range
+#statBuffer[#writeIndex] := #inputValue;
+```
+
+**Correct (SCL):**
+```scl
+IF (#writeIndex >= LOWER_BOUND(ARR := #statBuffer, DIM := 1)) AND
+   (#writeIndex <= UPPER_BOUND(ARR := #statBuffer, DIM := 1)) THEN
+  #statBuffer[#writeIndex] := #inputValue;
+  #tempHasBoundsError := FALSE;
+ELSE
+  #tempHasBoundsError := TRUE;
+END_IF;
+```
+
+---
+
+### CC020 — Rule: Semantic Array Indexing Over Cryptic Loops
+When individual array indices represent distinct, fixed physical or logical roles (such as spatial axes `X`/`Y`/`Z`, fixed tooling stations, or discrete device states), address those elements explicitly using named constants (or `nvt*` values) instead of opaque `FOR` loops with mathematical offset arithmetic. Prioritize human readability and factory-floor diagnostic clarity over negligible microsecond savings.
+
+**Incorrect (SCL):**
+```scl
+// Cryptic offset arithmetic obscures which physical axis is being mapped
+FOR #tempIdx := 0 TO 2 DO
+  #targetCoords[#tempIdx] := #sourceCoords[#tempIdx] + #offsets[#tempIdx * 2 + 1];
+END_FOR;
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION_BLOCK "CoordinateOffsetMapper"
+VAR CONSTANT
+  AXIS_X : DInt := 0;
+  AXIS_Y : DInt := 1;
+  AXIS_Z : DInt := 2;
+END_VAR
+BEGIN
+  #targetCoords[#AXIS_X] := #sourceCoords[#AXIS_X] + #offsetX;
+  #targetCoords[#AXIS_Y] := #sourceCoords[#AXIS_Y] + #offsetY;
+  #targetCoords[#AXIS_Z] := #sourceCoords[#AXIS_Z] + #offsetZ;
+END_FUNCTION_BLOCK
+```
+
+---
+
+## 6. SCL Structure, Comments & State Machines
+
+### CC021 — Rule: Organize SCL Code with `REGION` Statements
+All SCL code in FBs, FCs, and OBs **MUST** be structured into meaningful, named `REGION ... END_REGION` blocks (starting with the `NF003` block info header region) so that TIA Portal's Content Window provides clean navigation, structured code review, and long-term maintainability.
+
+**Incorrect (SCL):**
+```scl
+FUNCTION_BLOCK "ValveControl"
+BEGIN
+  // Unstructured wall of SCL with no header and no REGION sections
+  #tempCommand := #enable AND #openCommand AND NOT #hasFault;
+  #instOpenTimer(IN := #tempCommand AND NOT #isOpenFeedback, PT := #OPEN_TIMEOUT);
+  IF #instOpenTimer.Q THEN
+    #statError := TRUE;
+  END_IF;
+  #openOutput := #tempCommand AND NOT #statError;
+  #error := #statError;
+END_FUNCTION_BLOCK
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION_BLOCK "ValveControl"
+BEGIN
+  REGION Description header
+    //=============================================================================
+    // Title:            ValveControl
+    // Comment/Function: Controls a single actuator valve with open-feedback timeout
+    // Author:           Controls Engineering
+    // Target System:    SIMATIC S7-1500
+    //=============================================================================
+  END_REGION Description header
+
+  REGION Input evaluation
+    #tempOpenRequest := #enable AND #openCommand AND NOT #hasExternalFault;
+  END_REGION
+
+  REGION Feedback supervision
+    #instOpenTimer(IN := #tempOpenRequest AND NOT #isOpenFeedback,
+                   PT := #OPEN_TIMEOUT);
+    IF #instOpenTimer.Q THEN
+      #statHasTimeoutError := TRUE;
+    ELSIF #resetError THEN
+      #statHasTimeoutError := FALSE;
+    END_IF;
+  END_REGION
+
+  REGION Output mapping
+    #openOutput := #tempOpenRequest AND NOT #statHasTimeoutError;
+    #error := #statHasTimeoutError;
+  END_REGION
+END_FUNCTION_BLOCK
+```
+
+---
+
+### CC022 — Rule: Comment the *Why*, Never the *What* — and Delete Dead Code
+- **Explain Intent, Not Syntax:** Do not write redundant comments that merely translate SCL into English. Document physical constraints, timing assumptions, safety interlocks, and non-obvious hardware workarounds.
+- **No Commented-Out Code:** Delete unused or superseded code blocks completely (`PLC-DA009`); preserve history in version control (Git/VCI or TIA Project Server).
+
+**Incorrect (SCL):**
+```scl
+// Set statCounter to statCounter plus 1
+#statCounter := #statCounter + 1;
+
+// Old logic from commissioning — keep just in case
+// IF #oldSensor AND NOT #bypassFlag THEN
+//   #statStep := 20;
+// END_IF;
+```
+
+**Correct (SCL):**
+```scl
+// Wait 200 ms after valve closure so pneumatic pressure stabilizes before leak check
+#instSettleTimer(IN := #statIsValveClosed, PT := #PRESSURE_SETTLE_TIME);
+```
+
+---
+
+### CC023 — Recommendation: Universal Organization of Sequence Steps
+State-machine sequences **SHOULD** follow a consistent, expandable step-numbering layout backed by a Named Value Data Type (`nvt*`, preferred per Siemens `DA019`) or `UPPER_SNAKE_CASE` constants (never raw magic numbers):
+- **Group Related Actions into 1000-Wide Ranges:** Assign each logical phase (e.g., Load, Pick, Place, Unload) its own 1000-number block to permit future insertions without renumbering.
+- **Step Increments of 10:** Number steps in increments of 10 (e.g., `2000`, `2010`, `2020`) to leave space for intermediate steps.
+- **Standard Reserved Ranges:**
+
+| Step Range | Category | Typical Use |
+| :--- | :--- | :--- |
+| `0` – `999` | Initialization / Idle | Idle state, initialization, waiting for start trigger |
+| `50000` | Sequence Done | Universal fixed completion state |
+| `60000` – `65000` | Error Steps | Fault reactions & operator recovery (e.g., `60000` generic, `60100` timeout, `60200` safety, `60300` communication) |
+
+- **Visual Navigation:** Wrap each step category in an ALL-CAPS `REGION` headline with consistent dividers.
+
+**Incorrect (SCL):**
+```scl
+// Consecutive magic numbers, no room to insert steps, no ELSE, no REGIONs
+CASE #statStep OF
+  0:
+    IF #start THEN #statStep := 1; END_IF;
+  1:
+    #clamp := TRUE;
+    IF #clamped THEN #statStep := 2; END_IF;
+  2:
+    #done := TRUE;
+  99:
+    #error := TRUE;
+END_CASE;
+```
+
+**Correct (SCL):**
+```scl
+FUNCTION_BLOCK "LoadSequence"
+VAR CONSTANT
+  STEP_IDLE : DInt := 0;
+  STEP_LOAD_START : DInt := 1000;
+  STEP_LOAD_CLAMP : DInt := 1010;
+  STEP_DONE : DInt := 50000;
+  STEP_ERR_GENERIC : DInt := 60000;
+  STEP_ERR_TIMEOUT : DInt := 60100;
+END_VAR
+BEGIN
+  REGION ===== STATE MACHINE =====
+    CASE #statStep OF
+      #STEP_IDLE:
+        REGION ===== 0-999: IDLE / INITIALIZATION =====
+          IF #execute THEN
+            #statStep := #STEP_LOAD_START;
+          END_IF;
+        END_REGION
+
+      #STEP_LOAD_START:
+        REGION ===== 1000-1999: LOAD =====
+          #statClampRequest := TRUE;
+          #statStep := #STEP_LOAD_CLAMP;
+        END_REGION
+
+      #STEP_LOAD_CLAMP:
+        IF #isClamped THEN
+          #statStep := #STEP_DONE;
+        ELSIF #instClampTimeout.Q THEN
+          #statStep := #STEP_ERR_TIMEOUT;
+        END_IF;
+
+      #STEP_DONE:
+        REGION ===== 50000: SEQUENCE DONE =====
+          #statIsDone := TRUE;
+          IF NOT #execute THEN
+            #statStep := #STEP_IDLE;
+          END_IF;
+        END_REGION
+
+      #STEP_ERR_GENERIC,
+      #STEP_ERR_TIMEOUT:
+        REGION ===== 60000-65000: ERROR HANDLING =====
+          #statHasError := TRUE;
+          IF #resetError THEN
+            #statHasError := FALSE;
+            #statStep := #STEP_IDLE;
+          END_IF;
+        END_REGION
+
+      ELSE
+        #statStep := #STEP_ERR_GENERIC;
+    END_CASE;
+  END_REGION
+END_FUNCTION_BLOCK
+```
+
+---
+
+### CC024 — Rule: Never Reference Internal Sequence Step Numbers Externally
+External blocks **MUST NOT** inspect or branch on another block's internal sequence step number (e.g., `statStep = 1010` or `statStep >= 2000`, which also violates `PLC-DA006`). Sequences **MUST** expose semantic status outputs (e.g., `isLoading`, `isClamping`, `isDone`) or a public Named Value Data Type (`nvt*`) phase so internal step renumbering never breaks external consumers.
+
+**Incorrect (SCL):**
+```scl
+// Tight coupling to another FB's internal step numbers — breaks if steps change
+IF (#instLoadSequence.statStep >= 1000) AND
+   (#instLoadSequence.statStep < 2000) THEN
+  #allowRobotEntry := FALSE;
+END_IF;
+```
+
+**Correct (SCL):**
+```scl
+// Decoupled semantic output on LoadSequence:
+// #isLoadZoneBusy := (#statStep >= #STEP_LOAD_START) AND (#statStep <= #STEP_LOAD_END);
+
+// External consumer reads only the semantic contract:
+#allowRobotEntry := NOT #instLoadSequence.isLoadZoneBusy;
+```
+
+---
+
+### CC025 — Recommendation: Single State-Mutation Point in State Machines
+Inside a sequence FB, `#statStep` **SHOULD** be modified in a single, predictable place (the main state-machine `CASE` or a dedicated state-transition region) — not overwritten from scattered `IF` blocks across multiple unrelated regions. Supervision regions should raise semantic request flags (e.g., `#tempRequestAbort`, `#tempHasTimeout`) that the state machine evaluates explicitly.
+
+**Incorrect (SCL):**
+```scl
+REGION Supervision
+  IF #isEmergencyStop THEN
+    #statStep := #STEP_ERR_SAFETY; // Hidden jump outside the CASE
+  END_IF;
+END_REGION
+
+REGION Reset handling
+  IF #reset THEN
+    #statStep := #STEP_IDLE;       // Second mutation site
+  END_IF;
+END_REGION
+
+REGION State machine
+  CASE #statStep OF
+    // Third mutation site — hard to trace which condition won on the same scan
+  END_CASE;
+END_REGION
+```
+
+**Correct (SCL):**
+```scl
+REGION Supervision
+  #tempAbortToSafetyError := #isEmergencyStop;
+END_REGION
+
+REGION State machine
+  // Single authoritative transition block — deterministic priority every scan
+  IF #tempAbortToSafetyError THEN
+    #statStep := #STEP_ERR_SAFETY;
+  ELSE
+    CASE #statStep OF
+      #STEP_IDLE:
+        IF #execute THEN
+          #statStep := #STEP_LOAD_START;
+        END_IF;
+      #STEP_ERR_SAFETY:
+        IF #resetError AND NOT #isEmergencyStop THEN
+          #statStep := #STEP_IDLE;
+        END_IF;
+      ELSE
+        #statStep := #STEP_ERR_GENERIC;
+    END_CASE;
+  END_IF;
+END_REGION
+```
+
+---
+
+## 7. Commissioning & Technical-Debt Hygiene
+
+### CC026 — Rule: Isolated Test Data Blocks (`_TESTING` and `_TESTING_SAFETY`)
+Temporary commissioning, simulation, and debug tags **MUST** be isolated in dedicated global test Data Blocks:
+- `_TESTING` — Standard (non-safety) commissioning/simulation tags only.
+- `_TESTING_SAFETY` — Fail-safe commissioning tags only, **subject to Tier 1 Siemens Safety Guideline V1.6** (requires explicit safety-engineer approval, disabled *"Writable from HMI/OPC UA"*, and strict F-data isolation).
+- **Strict Separation:** Never mix standard and fail-safe test variables across these DBs.
+- **No Library or Production Usage:** Reusable/library blocks **MUST NOT** reference test DBs (`PLC-RU004`, `PLC-DA005`). Both test DBs and all references to them **MUST** be completely deleted before SAT and production handover (`PLC-DA009`).
+
+**Incorrect (SCL):**
+```scl
+// Test overrides scattered inside production DBs and mixed with safety signals
+DATA_BLOCK "MachineConfig"
+VAR
+  nominalSpeed : Real;
+  debugBypassSensor : Bool;     // Test flag mixed into production DB
+  debugOverrideEStop : Bool;    // Safety override mixed into standard DB
+END_VAR
+BEGIN
+END_DATA_BLOCK
+```
+
+**Correct (SCL):**
+```scl
+// Dedicated standard commissioning DB — strictly isolated & deleted before SAT
+DATA_BLOCK "_TESTING"
+VAR
+  simulateInfeedSensor : Bool;
+  overrideVelocitySetpoint : Real;
+END_VAR
+BEGIN
+END_DATA_BLOCK
+
+// Fail-safe commissioning tags belong ONLY in a separate "_TESTING_SAFETY" F-DB
+// (requires safety-engineer approval, HMI/OPC UA write disabled, deleted before SAT).
+```
+
+---
+
+### CC027 — Rule: Standardized `TODO` Comments for Pending Work
+Every code segment requiring a future change, verification, removal, or review **MUST** be marked with a searchable, accountable `TODO` comment in the exact format:
+
+```scl
+// TODO YYYY-MM-DD XXX: Clear description of what must be changed, tested, deleted, or reviewed.
+```
+
+- **`TODO`:** Exact uppercase keyword (searchable via TIA Portal Find & Replace).
+- **`YYYY-MM-DD`:** ISO 8601 date when the pending item was recorded.
+- **`XXX`:** Three-letter initials or identifier of the accountable owner.
+- **Pair Temporary Overrides with Test Tags:** Any `TODO` guarding a commissioning override, simulation flag, or temporary value **MUST** reference a tag in `_TESTING` (or approved `_TESTING_SAFETY`) in the adjacent code so deleting the test DB acts as a compiler-enforced pre-SAT audit gate.
+- **No Vague or Hidden `TODO`s:** Comments like `// TODO fix this` or `TODO`s inside disabled/encrypted sections are prohibited.
+- **Pre-SAT Gate:** Before SAT and production handover, scan the entire project for `TODO` and resolve every entry (or obtain formal written approval to defer).
+
+**Incorrect (SCL):**
+```scl
+// TODO fix sensor later
+IF TRUE THEN // temporary bypass until hardware arrives
+  #statPartDetected := TRUE;
+END_IF;
+```
+
+**Correct (SCL):**
+```scl
+// TODO 2026-12-24 JDO: Remove simulated sensor override once optical sensor is wired and tested.
+IF #isPhysicalSensorActive OR "_TESTING".simulateInfeedSensor THEN
+  #statPartDetected := TRUE;
+ELSE
+  #statPartDetected := FALSE;
+END_IF;
+```

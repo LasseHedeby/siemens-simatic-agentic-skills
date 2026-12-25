@@ -1,0 +1,146 @@
+FUNCTION_BLOCK "TemplateAsyncEnable"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+  VAR_INPUT
+    enable : Bool;
+    resetError : Bool;
+  END_VAR
+
+  VAR_OUTPUT
+    valid : Bool;
+    busy : Bool;
+    error : Bool;
+    status : Word := 16#7000;
+    diagnostics : "typeDiagnostics";
+  END_VAR
+
+  VAR
+    statEnableOld : Bool;
+    statValid : Bool;
+    statBusy : Bool;
+    statError : Bool;
+    statStatus : Word := 16#7000;
+    statStep : DInt := 0;
+    statDiagnostics : "typeDiagnostics";
+  END_VAR
+
+  VAR_TEMP
+    tempEnableRisingEdge : Bool;
+  END_VAR
+
+  VAR CONSTANT
+    STEP_DISABLED : DInt := 0;
+    STEP_INITIALIZING : DInt := 1000;
+    STEP_ACTIVE : DInt := 1010;
+    STEP_STOPPING : DInt := 2000;
+    STEP_ERR_GENERIC : DInt := 60000;
+    STATUS_NO_CALL : Word := 16#7000;
+    STATUS_FIRST_CALL : Word := 16#7001;
+    STATUS_SUBSEQUENT_CALL : Word := 16#7002;
+    ERR_UNDEFINED_STATE : Word := 16#8600;
+  END_VAR
+
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // (C)Copyright <Company> 2026
+    //-----------------------------------------------------------------------
+    // Title:             TemplateAsyncEnable
+    // Comment/Function:  PLCopen continuous asynchronous FB template (enable)
+    // Library/Family:    Templates
+    // Author:            Controls Engineering
+    // Tested on System:  SIMATIC S7-1500
+    // Engineering:       TIA Portal
+    // Restrictions:      OB1 / cyclic call
+    // Requirements:      typeDiagnostics
+    //-----------------------------------------------------------------------
+    // Change log table:
+    // Version     | Date       | Expert in charge | Changes applied
+    //-------------|------------|------------------|-------------------------
+    // 001.000.000 | 2026-12-24 | Controls Eng.    | Initial template
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Edge detection
+    #tempEnableRisingEdge := #enable AND NOT #statEnableOld;
+    #statEnableOld := #enable;
+  END_REGION
+
+  REGION State machine
+    IF #tempEnableRisingEdge THEN
+      // Clear diagnostics on every rising edge of enable (PLC-DA011)
+      #statValid := FALSE;
+      #statBusy := TRUE;
+      #statError := FALSE;
+      #statStatus := #STATUS_FIRST_CALL;
+      #statDiagnostics.status := #STATUS_NO_CALL;
+      #statDiagnostics.subfunctionStatus := 16#0000_0000;
+      #statDiagnostics.stateNumber := #STEP_DISABLED;
+      #statStep := #STEP_INITIALIZING;
+    END_IF;
+
+    CASE #statStep OF
+      #STEP_DISABLED:
+        REGION ===== 0-999: DISABLED =====
+          #statValid := FALSE;
+          #statBusy := FALSE;
+          #statError := FALSE;
+          #statStatus := #STATUS_NO_CALL;
+        END_REGION
+
+      #STEP_INITIALIZING:
+        REGION ===== 1000-1999: ACTIVE OPERATION =====
+          #statBusy := TRUE;
+          #statStatus := #STATUS_SUBSEQUENT_CALL;
+          IF NOT #enable THEN
+            #statStep := #STEP_STOPPING;
+          ELSE
+            #statValid := TRUE;
+            #statStep := #STEP_ACTIVE;
+          END_IF;
+        END_REGION
+
+      #STEP_ACTIVE:
+        #statBusy := TRUE;
+        #statValid := TRUE;
+        #statStatus := #STATUS_SUBSEQUENT_CALL;
+        IF NOT #enable THEN
+          #statStep := #STEP_STOPPING;
+        END_IF;
+
+      #STEP_STOPPING:
+        REGION ===== 2000-2999: STOPPING =====
+          #statValid := FALSE;
+          #statBusy := FALSE;
+          #statStatus := #STATUS_NO_CALL;
+          #statStep := #STEP_DISABLED;
+        END_REGION
+
+      #STEP_ERR_GENERIC:
+        REGION ===== 60000-65000: ERROR HANDLING =====
+          #statValid := FALSE;
+          #statBusy := FALSE;
+          #statError := TRUE;
+          #statStatus := #ERR_UNDEFINED_STATE;
+          #statDiagnostics.status := #ERR_UNDEFINED_STATE;
+          #statDiagnostics.stateNumber := #statStep;
+          IF #resetError OR NOT #enable THEN
+            #statError := FALSE;
+            #statStep := #STEP_DISABLED;
+          END_IF;
+        END_REGION
+
+      ELSE
+        #statStep := #STEP_ERR_GENERIC;
+    END_CASE;
+  END_REGION
+
+  REGION Output mapping
+    // Single authoritative write per output parameter (PLC-DA008, CC016)
+    #valid := #statValid;
+    #busy := #statBusy;
+    #error := #statError;
+    #status := #statStatus;
+    #diagnostics := #statDiagnostics;
+  END_REGION
+END_FUNCTION_BLOCK
