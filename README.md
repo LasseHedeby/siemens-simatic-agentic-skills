@@ -4,7 +4,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/SIMATIC-S7--1200%20%7C%20S7--1500-009999.svg)](https://support.industry.siemens.com/cs/ww/en/view/81318674)
 [![Language](https://img.shields.io/badge/IEC%2061131--3-SCL-005f87.svg)](./docs/Clean-Code.md)
-[![Safety](https://img.shields.io/badge/STEP%207-Safety%20V1.6-d9534f.svg)](https://support.industry.siemens.com/cs/ww/en/view/109750255)
 [![HMI](https://img.shields.io/badge/WinCC-Unified-2c7be5.svg)](./knowledge/siemens-hmi-unified-v1.0.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg?logo=python&logoColor=white)](./.agents/skills/simatic-code-audit/scripts/audit_simatic.py)
 
