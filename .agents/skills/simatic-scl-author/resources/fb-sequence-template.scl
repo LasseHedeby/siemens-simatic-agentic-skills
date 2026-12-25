@@ -84,7 +84,9 @@ BEGIN
         #STEP_IDLE:
           REGION ===== 0-999: IDLE / INITIALIZATION =====
             #statStatus := #STATUS_IDLE;
-            IF #execute AND #isSafetyOk THEN
+            IF #execute
+              AND #isSafetyOk
+            THEN
               #statStep := #STEP_LOAD_START;
               #statStatus := #STATUS_ACTIVE;
             END_IF;
@@ -120,7 +122,9 @@ BEGIN
         #STEP_ERR_TIMEOUT,
         #STEP_ERR_SAFETY:
           REGION ===== 60000-65000: ERROR HANDLING =====
-            IF #resetError AND #isSafetyOk THEN
+            IF #resetError
+              AND #isSafetyOk
+            THEN
               #statStep := #STEP_IDLE;
               #statStatus := #STATUS_IDLE;
             END_IF;

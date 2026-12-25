@@ -4,7 +4,7 @@ description: >-
   Authors or refactors SIMATIC S7-1200/1500 SCL Function Blocks (FB), Functions (FC),
   Global DBs, UDTs, NVTs, and sequence state machines following Siemens Programming
   Style Guide V2.1.0 (Tier 2 authority) and SIMATIC PLC Clean Code Guidelines V1.0
-  (CC001-CC027). Use when creating, refactoring, or templating TIA Portal SCL code.
+  (CC001-CC029). Use when creating, refactoring, or templating TIA Portal SCL code.
   Do NOT use for fail-safe F-LAD/F-FBD safety blocks, WinCC Unified JavaScript scripts,
   or legacy S7-300/400 STL/AWL code.
 ---
@@ -15,7 +15,7 @@ description: >-
 Read before authoring:
 - [siemens-plc-styleguide-v2.1.md](../../../knowledge/siemens-plc-styleguide-v2.1.md)
 - [naming-and-prefixes.md](../../../knowledge/naming-and-prefixes.md)
-- [Clean-Code.md](../../../docs/Clean-Code.md) (for full SCL `CC001`–`CC027` patterns)
+- [Clean-Code.md](../../../docs/Clean-Code.md) (for full SCL `CC001`–`CC029` patterns)
 
 ## Starter Templates (`./resources/`)
 Start from the matching verified template when scaffolding new blocks:
@@ -34,13 +34,16 @@ Start from the matching verified template when scaffolding new blocks:
      - Single-shot async: `execute` → `done`, `busy`, `error`, `status` (+ optional `diagnostics`).
    - Pass structured parameters via `InOut` (`PLC-PE003`), avoid `Variant` formal params (`PLC-PE004`), use `ARRAY[*]` (`PLC-AL003`), specify bounded `String[n]` lengths (`PLC-AL004`), and keep reusable blocks free of global DB access (`PLC-RU004`, `PLC-DA005`).
 2. **Apply Naming, Casing & Prefixes (Tier 2 Precedence):**
-   - Block & Global DB names: `UpperCamelCase`, no `FB_`/`FC_`/`DB_` prefixes (`PLC-NF005`, `CC002`).
+   - Block & Global DB names: `UpperCamelCase`, no `FB_`/`FC_`/`DB_` prefixes (`PLC-NF005`, `CC002`). For library elements (`PLC-NF004`), prefix **every** type and master copy with `L<Name>_` (≤ 8 chars incl. `L`), including blocks, DBs, **UDTs (`L<Name>_type*`)**, **NVTs (`L<Name>_nvt*`)**, unpublished elements (`L<Name>_Unpub*`, `L<Name>_unpubType*`, `L<Name>_unpubNvt*`), and global constants (`L<NAME>_*`).
    - Variables, DB elements, formal params: `lowerCamelCase`, zero Hungarian prefixes (`PLC-NF006`, `PLC-NF007`), zero negative Boolean names (`CC004`).
    - Prefixes (`PLC-NF007`): formal params unprefixed; internal statics `stat*`; external-interface statics `ext*`; temps `temp*`; multi/param instances `inst*`; single-instance DBs `Inst*`; UDT declarations `type*`; NVT declarations `nvt*`; internal library items `unpub*`.
    - Constants & NVT members: `UPPER_SNAKE_CASE` (`PLC-NF008`, `CC006`).
    - Clean Code semantics (`CC003`): positive Booleans (`is*`, `has*`, `can*`), noun measurements, verb-noun commands, symmetric pairs (`start`/`stop`, `minimum`/`maximum`, `extend`/`retract`, `open`/`close`), standardized verbs (`Get`, `Set`, `Calculate`, `Reset`, `Convert`).
 3. **Structure & Implement Deterministic SCL:**
    - Start with `REGION Description header` (`PLC-NF003`) and structure all logic into named `REGION ... END_REGION` sections (`CC021`) with 2-space indentation (`PLC-ES004`).
+   - **Conditional & expression formatting (`PLC-NF014`, `CC028`–`CC029`):**
+     - Encapsulate every relational/comparison expression (`=`, `<>`, `<`, `<=`, `>`, `>=`) in parentheses `()` (`CC028`).
+     - In multi-condition `IF`/`ELSIF` statements, put each condition on a new line with the logical operator (`AND`, `OR`, `XOR`) **first on every continuation line**, put `THEN` on its own line aligned with `IF`, and place parenthesized multi-condition groups `(...)` on new lines with closing `)` on its own line (`CC029`).
    - **Call all timers (`TON`/`TOF`/`TP`) and edge detectors (`R_TRIG`/`F_TRIG`) unconditionally every scan** in a dedicated `REGION` (`CC015`).
    - Initialize `temp*` and safe defaults at scan start (`PLC-SE002`), avoid sticky outputs, and assign each `VAR_OUTPUT` once in `REGION Output mapping` (`PLC-DA008`, `CC016`).
    - Keep nesting ≤ 3 levels (`CC013`); use direct Booleans (`CC014`); prefer `CASE` with mandatory `ELSE` (`PLC-DA016`, `PLC-DA017`); declare loop counters as `DInt` (`PLC-PE008`); use slice access over bit masking (`PLC-PE010`); copy I/O or TO tags once per scan (`PLC-PE017`).
@@ -61,3 +64,4 @@ Provide import-ready TIA Portal SCL source (`FUNCTION_BLOCK`/`FUNCTION`/`TYPE`/`
 - [ ] Zero `%M` memory, zero magic numbers, zero `= TRUE`/`= FALSE`, zero `Variant` formal params, zero commented-out code.
 - [ ] All timers/edge detectors called unconditionally (`CC015`); all `temp*` initialized; each `Output` written once (`CC016`).
 - [ ] Dynamic arrays guarded (`CC019`), `WHILE`/`REPEAT` bounded (`CC017`), `Real`/`LReal` guarded (`CC018`), every `CASE` has `ELSE`, nesting ≤ 3.
+- [ ] All comparisons parenthesized (`CC028`); multi-condition `IF`/`ELSIF` uses leading `AND`/`OR`/`XOR`, new lines for grouped `(...)`, and `THEN` on its own line (`CC029`).

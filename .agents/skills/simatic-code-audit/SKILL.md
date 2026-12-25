@@ -3,7 +3,7 @@ name: simatic-code-audit
 description: >-
   Audits SIMATIC PLC (SCL/LAD/FBD exports, tag tables, DBs, Safety interfaces) and
   WinCC Unified HMI artifacts against the 4-tier workspace standard (Safety V1.6 >
-  Siemens PLC/HMI Style Guides > Guideline V1.6 > Clean-Code.md CC001-CC027),
+  Siemens PLC/HMI Style Guides > Guideline V1.6 > Clean-Code.md CC001-CC029),
   including pre-FAT/pre-SAT release checks (_TESTING removal, TODO resolution,
   unused code). Use when reviewing code, preparing for FAT/SAT handover, or checking
   style/clean-code compliance. Do NOT use for authoring new blocks from scratch or
@@ -35,10 +35,10 @@ Read as applicable to the audit scope:
    - Scan for remaining `_TESTING` or `_TESTING_SAFETY` DBs or references (`CC026`, `PLC-DA009`).
    - Scan for all `TODO` comments (`CC027`): flag malformed entries (must match `TODO YYYY-MM-DD XXX: <action>`) and any unresolved `TODO` before SAT.
    - Flag commented-out dead code (`CC022`), unused blocks/tags/screens (`PLC-DA009`, `HMI-DA009`), and unreleased library types (`PLC-RU003`, `HMI-RU003`).
-3. **Run PLC Style & Clean-Code Checks (`PLC-*`, `CC001`–`CC025`):**
+3. **Run PLC Style & Clean-Code Checks (`PLC-*`, `CC001`–`CC025`, `CC028`–`CC029`):**
    - **Naming & Language:** English (US) only (`PLC-GL002`, `CC001`); `UpperCamelCase` objects / `lowerCamelCase` code & DB elements (`PLC-NF005`–`NF006`); `inst*`/`Inst*`/`stat*`/`ext*`/`temp*`/`type*`/`nvt*` (`PLC-NF007`); no Hungarian prefixes; no `FB_`/`FC_`/`DB_` prefixes (`CC002`); no negative Booleans (`CC004`); `UPPER_SNAKE_CASE` constants (`PLC-NF008`).
    - **Architecture & Purity:** Zero `%M` memory (`CC005`), optimized DBs, no magic numbers (`CC006`), pure `FC`s (`CC011`), SRP/DRY (`CC009`–`CC010`), hardware I/O decoupling (`CC008`), UDT grouping for large interfaces (`CC007`), block size & nesting ≤ 3 (`CC012`–`CC013`).
-   - **Cyclic Safety & Defensive SCL:** Unconditional timer/edge-detector calls (`CC015`), initialized `temp*` and single output mapping per scan (`PLC-SE002`, `PLC-DA008`, `CC016`), bounded `WHILE`/`REPEAT` (`CC017`), guarded `Real`/`LReal` divisions & tolerance checks (`PLC-SE007`, `CC018`), `LOWER_BOUND`/`UPPER_BOUND` array guards (`CC019`), semantic array indexing (`CC020`), direct Booleans (`CC014`), `CASE` has `ELSE` (`PLC-DA017`), `REGION` structure (`CC021`), no external step-number reads (`PLC-DA006`, `CC024`), single state-mutation point (`CC025`).
+   - **Cyclic Safety & Defensive SCL:** Unconditional timer/edge-detector calls (`CC015`), initialized `temp*` and single output mapping per scan (`PLC-SE002`, `PLC-DA008`, `CC016`), bounded `WHILE`/`REPEAT` (`CC017`), guarded `Real`/`LReal` divisions & tolerance checks (`PLC-SE007`, `CC018`), `LOWER_BOUND`/`UPPER_BOUND` array guards (`CC019`), semantic array indexing (`CC020`), direct Booleans (`CC014`), `CASE` has `ELSE` (`PLC-DA017`), `REGION` structure (`CC021`), no external step-number reads (`PLC-DA006`, `CC024`), single state-mutation point (`CC025`), parenthesized comparisons (`CC028`), and multi-line `IF`/`ELSIF` with leading logical operators & new-line grouped parentheses (`CC029`).
    - **Performance:** No `Variant` formal params (`PLC-PE004`), `DInt` loop counters (`PLC-PE008`), no repeated I/O/TO reads (`PLC-PE017`).
 4. **Run Safety & WinCC Unified HMI Checks (when in scope):**
    - **Safety (Tier 1 `SAF-*`):** Disabled *"Writable from HMI/OPC UA"* on all F-tags, `ENO` checked on F-math, dedicated per-runtime-group coupling DBs, ≤ 8 call levels, no jumps in F-logic, automatic reintegration flagged for risk-assessment approval.

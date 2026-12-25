@@ -19,7 +19,7 @@
 
 ---
 
-## 2. Developer Header Template (`NF003`)
+## 2. Developer Header, Library Prefixes & Formatting (`NF003`, `NF004`, `NF014`)
 Include in every SCL block inside `REGION Description header`:
 
 ```scl
@@ -44,7 +44,22 @@ REGION Description header
 END_REGION Description header
 ```
 
-Other key formatting rules: `NF012` (initialize in matching literal format), `NF013` (Rec: hide optional formal parameters), `NF014` (meaningful SCL formatting; prefer `//` line comments, clear line breaks on compound conditions).
+Other key formatting & library rules:
+- **`NF004` (Rule — Library Prefixes for ALL Elements):** Library identifier starts with `L` (total ≤ 8 chars, e.g., `LExample`). **Every** type and master copy in the library carries the `LExample_` prefix:
+  - Blocks (`FB`/`FC`/`OB`), Global DBs, PLC Tag Tables, Alarm Text Lists: `LExample_<Name>`
+  - **PLC Data Types (UDTs):** `LExample_type<Name>`
+  - **Named Value Data Types (NVTs):** `LExample_nvt<Name>`
+  - **Internal / unpublished library elements (`NF007`):** `LExample_Unpub<Name>`, `LExample_unpubType<Name>`, `LExample_unpubNvt<Name>`
+  - **Global library constants:** `LEXAMPLE_<NAME>` (`LEXAMPLE_STATUS_*`, `LEXAMPLE_ERR_*`/`LEXAMPLE_ERROR_*`, `LEXAMPLE_WARN_*`/`LEXAMPLE_WARNING_*`)
+  - *(Standalone example/demo blocks showing how to use the library do not require the prefix.)*
+- **`NF012` (Rule):** Initialize values in matching literal format.
+- **`NF013` (Rec):** Hide optional formal parameters.
+- **`NF014` (Rule — Meaningful SCL Formatting):**
+  1. Prefer line comments `//` (never leave dead commented-out code).
+  2. Use spaces before and after operators.
+  3. **Always enclose relational/comparison expressions in parentheses `()`** (see `CC028`), e.g., `(#tempPositionAct > #MIN_POS)`.
+  4. Separate conditions (`THEN`, `ELSE`, `CASE`, `FOR`, `WHILE`) from instructions with a line break.
+  5. **Multi-line `IF`/`ELSIF` conditions (see `CC029`):** Indent continuation lines by 2 spaces, place logical operators (`AND`, `OR`, `XOR`) **at the beginning of each continuation line**, place `THEN` on its own line aligned with `IF`, and format parenthesized multi-condition groups `(...)` across new lines with closing `)` on its own line.
 
 ---
 

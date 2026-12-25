@@ -124,7 +124,9 @@ BEGIN
           #statStatus := #ERR_UNDEFINED_STATE;
           #statDiagnostics.status := #ERR_UNDEFINED_STATE;
           #statDiagnostics.stateNumber := #statStep;
-          IF #resetError OR NOT #enable THEN
+          IF #resetError
+            OR NOT #enable
+          THEN
             #statError := FALSE;
             #statStep := #STEP_DISABLED;
           END_IF;

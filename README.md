@@ -7,7 +7,7 @@
 [![HMI](https://img.shields.io/badge/WinCC-Unified-2c7be5.svg)](./knowledge/siemens-hmi-unified-v1.0.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg?logo=python&logoColor=white)](./.agents/skills/simatic-code-audit/scripts/audit_simatic.py)
 
-A layered AI agent workspace and reusable **Antigravity** skill set for **Siemens SIMATIC S7-1200 / S7-1500** PLC software engineering, **STEP 7 Safety**, **WinCC Unified HMI**, and **IEC 61131-3 / SCL Clean Code** (`CC001`–`CC027`).
+A layered AI agent workspace and reusable **Antigravity** skill set for **Siemens SIMATIC S7-1200 / S7-1500** PLC software engineering, **STEP 7 Safety**, **WinCC Unified HMI**, and **IEC 61131-3 / SCL Clean Code** (`CC001`–`CC029`).
 
 ---
 
@@ -29,7 +29,7 @@ Whenever two standards disagree, the higher tier **always** takes precedence:
 | **1** | **Functional Safety & Statutory** | IEC 61508 / ISO 13849, *SIMATIC Safety – Configuring and Programming*, Siemens Safety Programming Guideline V1.6 (`109750255`) |
 | **2** | **Official Siemens Style Guides** | Siemens Programming Style Guide V2.1.0 (`81318674`) & WinCC Unified HMI Style Guide V1.0 (`81318674`) |
 | **3** | **Official Architecture Guideline** | Siemens Programming Guideline for S7-1200/1500 V1.6 (`81318674`, where not superseded by Tiers 1–2) |
-| **4** | **Clean Code Guidelines** | [SIMATIC PLC Clean Code Guidelines V1.0](./docs/Clean-Code.md) (`CC001`–`CC027`) |
+| **4** | **Clean Code Guidelines** | [SIMATIC PLC Clean Code Guidelines V1.0](./docs/Clean-Code.md) (`CC001`–`CC029`) |
 
 ---
 
@@ -37,7 +37,7 @@ Whenever two standards disagree, the higher tier **always** takes precedence:
 
 | Skill | Purpose | Bundled Resources & Scripts |
 | :--- | :--- | :--- |
-| [`simatic-scl-author`](./.agents/skills/simatic-scl-author/SKILL.md) | Author & refactor TIA Portal SCL FBs, FCs, UDTs, NVTs, and state machines (`PLC-*` + `CC001`–`CC027`). | 4 verified `.scl` templates: [PLCopen `execute`](./.agents/skills/simatic-scl-author/resources/fb-plcopen-execute.scl), [PLCopen `enable`](./.agents/skills/simatic-scl-author/resources/fb-plcopen-enable.scl), [Sequence FB](./.agents/skills/simatic-scl-author/resources/fb-sequence-template.scl), [Pure `ARRAY[*]` FC](./.agents/skills/simatic-scl-author/resources/fc-pure-template.scl) |
+| [`simatic-scl-author`](./.agents/skills/simatic-scl-author/SKILL.md) | Author & refactor TIA Portal SCL FBs, FCs, UDTs, NVTs, and state machines (`PLC-*` + `CC001`–`CC029`). | 4 verified `.scl` templates: [PLCopen `execute`](./.agents/skills/simatic-scl-author/resources/fb-plcopen-execute.scl), [PLCopen `enable`](./.agents/skills/simatic-scl-author/resources/fb-plcopen-enable.scl), [Sequence FB](./.agents/skills/simatic-scl-author/resources/fb-sequence-template.scl), [Pure `ARRAY[*]` FC](./.agents/skills/simatic-scl-author/resources/fc-pure-template.scl) |
 | [`simatic-safety-review`](./.agents/skills/simatic-safety-review/SKILL.md) | Design & review F-CPU architectures, Standard↔Safety coupling DBs, passivation/reintegration, and F-CPU STOP risks (`SAF-*`). | [Safety Review Checklist](./.agents/skills/simatic-safety-review/resources/safety-review-checklist.md), [Standard-Side Coupling Example](./.agents/skills/simatic-safety-review/examples/standard-safety-coupling.scl) |
 | [`wincc-unified-hmi`](./.agents/skills/wincc-unified-hmi/SKILL.md) | WinCC Unified screen, faceplate, prefix (`HMI-NF007`), library, and event-driven JavaScript guidance (`HMI-*`). | [Event-Driven JS Template](./.agents/skills/wincc-unified-hmi/resources/unified-script-template.js), [Faceplate Checklist](./.agents/skills/wincc-unified-hmi/resources/faceplate-interface-checklist.md) |
 | [`simatic-code-audit`](./.agents/skills/simatic-code-audit/SKILL.md) | Pre-FAT / pre-SAT compliance & release-gate auditing (`_TESTING`, `TODO`, dead code, naming, safety, HMI). | [Zero-Dependency Python CLI Auditor](./.agents/skills/simatic-code-audit/scripts/audit_simatic.py), [Audit Report Template](./.agents/skills/simatic-code-audit/resources/audit-report-template.md) |
@@ -108,7 +108,7 @@ Copyrighted Siemens PDFs are intentionally excluded from Git via [`.gitignore`](
 ├── LICENSE                             # MIT License
 ├── README.md                           # Project documentation
 ├── docs/
-│   └── Clean-Code.md                   # SIMATIC PLC Clean Code Guidelines (CC001–CC027)
+│   └── Clean-Code.md                   # SIMATIC PLC Clean Code Guidelines (CC001–CC029)
 ├── knowledge/                          # Distilled on-demand Siemens reference docs
 │   ├── naming-and-prefixes.md
 │   ├── s7-1500-architecture.md

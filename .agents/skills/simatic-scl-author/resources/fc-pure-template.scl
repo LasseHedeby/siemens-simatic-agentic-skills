@@ -63,7 +63,10 @@ BEGIN
     #tempStatus := #STATUS_OK;
 
     // Guard array boundaries before any indexed access (PLC-SE001, CC019)
-    IF (#startIndex < #tempLower) OR (#endIndex > #tempUpper) OR (#startIndex > #endIndex) THEN
+    IF (#startIndex < #tempLower)
+      OR (#endIndex > #tempUpper)
+      OR (#startIndex > #endIndex)
+    THEN
       #tempError := TRUE;
       #tempStatus := #ERR_INVALID_RANGE;
     END_IF;
@@ -77,7 +80,7 @@ BEGIN
       END_FOR;
 
       // Guard division against zero before converting back to Real (CC018)
-      IF ABS(DINT_TO_LREAL(#tempCount)) > #MIN_DIVISOR THEN
+      IF (ABS(DINT_TO_LREAL(#tempCount)) > #MIN_DIVISOR) THEN
         #tempResult := LREAL_TO_REAL(#tempSum / DINT_TO_LREAL(#tempCount));
       ELSE
         #tempError := TRUE;

@@ -6,7 +6,7 @@ Checks artifacts against the 4-tier workspace standard:
   Tier 1: Siemens Safety Guideline V1.6 (SAF-*)
   Tier 2: Siemens PLC Style Guide V2.1.0 (PLC-*) & WinCC Unified HMI V1.0 (HMI-*)
   Tier 3: Siemens Programming Guideline V1.6
-  Tier 4: SIMATIC PLC Clean Code Guidelines V1.0 (CC001-CC027)
+  Tier 4: SIMATIC PLC Clean Code Guidelines V1.0 (CC001-CC029)
 
 Usage:
   python3 audit_simatic.py <path> [<path> ...] [--stage DEV|FAT|SAT] [--format markdown|json]
@@ -34,6 +34,38 @@ BOOL_CMP_RE = re.compile(r"(?<!:)(?:=|<>)\s*(?:TRUE|FALSE)\b", re.I)
 EXT_STAT_RE = re.compile(r"\.stat[A-Z][A-Za-z0-9_]*\b")
 DEAD_CODE_COMMENT_RE = re.compile(r"^\s*//.*\b(END_IF|END_CASE|END_FOR|END_WHILE)\s*;|^\s*//\s*#[A-Za-z0-9_]+\s*:=")
 TIMER_TYPES_RE = re.compile(r"\b(TON_TIME|TOF_TIME|TP_TIME|TON|TOF|TP|R_TRIG|F_TRIG)\b", re.I)
+LOGIC_OP_RE = re.compile(r"\b(AND|OR|XOR)\b", re.I)
+TRAILING_LOGIC_OP_RE = re.compile(r"\b(AND|OR|XOR)\s*$", re.I)
+REL_OP_RE = re.compile(r"<>|<=|>=|(?<![:<>=])=(?![>=])|<(?!=|>)|(?<![:=])>(?!=)")
+
+
+def has_unparenthesized_comparison(expr: str) -> bool:
+    """Return True if a relational comparison operator appears at parenthesis depth 0."""
+    # Ignore function-call named parameter assignments ':=' and '=>'
+    depth = 0
+    i = 0
+    n = len(expr)
+    while i < n:
+        ch = expr[i]
+        if ch == "(":
+            depth += 1
+            i += 1
+            continue
+        if ch == ")":
+            depth = max(0, depth - 1)
+            i += 1
+            continue
+        if depth == 0:
+            two = expr[i:i + 2]
+            if two in {":=", "=>"}:
+                i += 2
+                continue
+            if two in {"<>", "<=", ">="}:
+                return True
+            if ch in {"=", "<", ">"}:
+                return True
+        i += 1
+    return False
 
 
 @dataclasses.dataclass
@@ -96,6 +128,8 @@ def audit_scl_file(path: pathlib.Path, stage: str) -> list[Finding]:
     timer_instances: set[str] = set()
     case_stack: list[tuple[int, bool]] = []  # (start_line, has_else)
     cond_depth = 0  # IF / CASE depth inside BEGIN..END_*
+    in_if_cond = False
+    if_cond_lines = 0
     in_while_start: int | None = None
     while_buf: list[str] = []
 
@@ -295,8 +329,55 @@ def audit_scl_file(path: pathlib.Path, stage: str) -> list[Finding]:
         # Track IF / CASE depth & CASE..ELSE completeness
         if re.match(r"^IF\b", upper_s):
             cond_depth += 1
+            in_if_cond = True
+            if_cond_lines = 0
+        elif re.match(r"^ELSIF\b", upper_s):
+            in_if_cond = True
+            if_cond_lines = 0
         elif re.match(r"^END_IF\b", upper_s):
             cond_depth = max(0, cond_depth - 1)
+            in_if_cond = False
+
+        # CC028 & CC029 checks inside IF / ELSIF condition headers
+        if in_if_cond:
+            if_cond_lines += 1
+            ends_with_then = bool(re.search(r"\bTHEN\s*$", upper_s))
+            expr_part = re.sub(r"^(?:IF|ELSIF)\b", "", code_s, flags=re.I).strip()
+            expr_part = re.sub(r"\bTHEN\s*$", "", expr_part, flags=re.I).strip()
+
+            if expr_part:
+                if TRAILING_LOGIC_OP_RE.search(expr_part):
+                    findings.append(Finding(
+                        file=rel, line=lineno, symbol=expr_part[:40], rule_id="CC029", tier=4,
+                        severity="Rule Violation",
+                        message="Trailing logical operator (AND/OR/XOR) at end of IF/ELSIF condition line.",
+                        fix="Place AND/OR/XOR at the start of the next line (PLC-NF014, CC029)."
+                    ))
+                body_after_lead = re.sub(r"^(?:AND|OR|XOR)\b", "", expr_part, flags=re.I).strip()
+                if LOGIC_OP_RE.search(body_after_lead) and not TRAILING_LOGIC_OP_RE.search(expr_part):
+                    findings.append(Finding(
+                        file=rel, line=lineno, symbol=expr_part[:40], rule_id="CC029", tier=4,
+                        severity="Rule Violation",
+                        message="Multiple conditions on a single IF/ELSIF line or inline grouped parentheses.",
+                        fix="Put each condition on its own line with leading AND/OR/XOR and place grouped (...) on new lines (CC029)."
+                    ))
+                if has_unparenthesized_comparison(body_after_lead):
+                    findings.append(Finding(
+                        file=rel, line=lineno, symbol=expr_part[:40], rule_id="CC028", tier=4,
+                        severity="Rule Violation",
+                        message="Comparison/relational expression is not encapsulated in parentheses ().",
+                        fix="Wrap every comparison (=, <>, <, <=, >, >=) in parentheses: e.g. (#a > #b) (PLC-NF014, CC028)."
+                    ))
+                if ends_with_then and if_cond_lines > 1:
+                    findings.append(Finding(
+                        file=rel, line=lineno, symbol="THEN", rule_id="CC029", tier=4,
+                        severity="Rule Violation",
+                        message="Multi-line IF/ELSIF places THEN on the same line as a condition.",
+                        fix="Place THEN on its own line aligned with IF/ELSIF (PLC-NF014, CC029)."
+                    ))
+
+            if ends_with_then:
+                in_if_cond = False
 
         if re.match(r"^CASE\b", upper_s):
             cond_depth += 1

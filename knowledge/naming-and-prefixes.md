@@ -15,10 +15,17 @@ Distilled from **Siemens Programming Style Guide V2.1.0** (`81318674`), **WinCC 
 
 ## 2. PLC Casing & Prefix Matrix (`PLC-NF004`–`NF008`)
 
+> **Library Prefix Scope (`PLC-NF004`, `HMI-NF004`):** The library prefix `L<Name>_` (max 8 chars including `L`) applies to **all types and master copies inside a library** — not just FBs/FCs, but also Global DBs, PLC Data Types (**UDTs**: `LExample_type<Name>`), Named Value Data Types (**NVTs**: `LExample_nvt<Name>`), Tag Tables, Alarm Text Lists, Global Constants (`LEXAMPLE_<NAME>`), unpublished internal elements (`LExample_Unpub*` / `LExample_unpubType*` / `LExample_unpubNvt*`), and all WinCC Unified HMI library elements (`LExample_<Screen/Faceplate/Script>`, `LExample_type<HmiUdt/Graphic>`). Only standalone demo/example blocks illustrating library usage omit the prefix.
+
 | Element Type | Casing | Required Prefix | Example |
 | :--- | :--- | :--- | :--- |
-| Library & library subfolder | `UpperCamelCase` | `L` (total ≤ 8 chars) | `LGF`, `LCom`, `LExample` |
-| Library object (FB/FC/OB/DB/Tag Table) | `UpperCamelCase` | `L<Name>_` | `LGF_AverageAndDeviation` |
+| Library & main library subfolder | `UpperCamelCase` | `L` (total ≤ 8 chars) | `LGF`, `LCom`, `LExample` |
+| Library block / DB / Tag Table / Alarm Text List | `UpperCamelCase` | `L<Name>_` | `LExample_MotorControl`, `LGF_AverageAndDeviation` |
+| Library PLC Data Type (UDT) declaration | `UpperCamelCase` + `lowerCamelCase` | `L<Name>_type` | `LExample_typeDiagnostics`, `LExample_typeDriveCmd` |
+| Library Named Value Data Type (NVT) declaration | `UpperCamelCase` + `lowerCamelCase` | `L<Name>_nvt` | `LExample_nvtStates` |
+| Library internal / unpublished block | `UpperCamelCase` | `L<Name>_Unpub` | `LExample_UnpubHelper` |
+| Library internal / unpublished UDT / NVT | `UpperCamelCase` + `lowerCamelCase` | `L<Name>_unpubType` / `L<Name>_unpubNvt` | `LExample_unpubTypeConfig`, `LExample_unpubNvtMode` |
+| Library global constants (status / error / warning) | `UPPER_SNAKE_CASE` | `L<NAME>_` | `LEXAMPLE_MAX_ITEMS`, `LEXAMPLE_STATUS_OK`, `LEXAMPLE_ERR_TIMEOUT`, `LEXAMPLE_WARN_LIMIT` |
 | Program Block (FB, FC, OB), Software Unit, TO, Tag Table, Watch/Force Table | `UpperCamelCase` | *(none)* | `MotorControlInfeed`, `RecipeParameters` |
 | Global DB | `UpperCamelCase` | *(none)* | `ReleaseSignals` |
 | Elements inside Global DB / UDT / STRUCT | `lowerCamelCase` | *(none)* | `powerBusReady`, `stateNumber` |
@@ -64,4 +71,4 @@ Distilled from **Siemens Programming Style Guide V2.1.0** (`81318674`), **WinCC 
 
 - **HMI Objects (`UpperCamelCase`):** Screens, Faceplates, HMI tag tables, Text/Graphic lists, Graphics, Dynamic SVGs, Global Scripts, Scheduled tasks, Parameter set types, Logs, Layers, Custom Controls.
 - **HMI Code Elements (`lowerCamelCase`):** Tags, HMI data types, Faceplate/Graphic containers & interfaces, screen elements.
-- **Core Prefixes:** External PLC tags (no prefix), system-wide HMI tags (`srv*`), faceplate containers (`inst*`), graphic containers (`gfxInst*`), graphic types & HMI UDTs (`type*`). See [siemens-hmi-unified-v1.0.md](./siemens-hmi-unified-v1.0.md) for the complete screen-element and faceplate-property prefix tables.
+- **Core Prefixes:** External PLC tags (no prefix), system-wide HMI tags (`srv*`), faceplate containers (`inst*`), graphic containers (`gfxInst*`), graphic types & HMI UDTs (`type*`). Inside an HMI library (`HMI-NF004`), **every** library element carries `L<Name>_`, including Faceplates (`LExample_MotorFaceplate`), Screens, Global Scripts, HMI UDTs (`LExample_typeDiagnostic`), and Graphic types (`LExample_typeMotorIcon`). See [siemens-hmi-unified-v1.0.md](./siemens-hmi-unified-v1.0.md) for the complete screen-element and faceplate-property prefix tables.

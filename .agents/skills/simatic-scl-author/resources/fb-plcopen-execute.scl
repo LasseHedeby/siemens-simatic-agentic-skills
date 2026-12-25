@@ -83,7 +83,9 @@ BEGIN
   END_REGION
 
   REGION Trigger handling
-    IF #tempExecuteRisingEdge AND NOT #statBusy THEN
+    IF #tempExecuteRisingEdge
+      AND NOT #statBusy
+    THEN
       // Clear previous diagnostics on each new command (PLC-DA012)
       #statDone := FALSE;
       #statBusy := TRUE;
@@ -93,7 +95,7 @@ BEGIN
       #statDiagnostics.subfunctionStatus := 16#0000_0000;
       #statDiagnostics.stateNumber := #STEP_IDLE;
 
-      IF #timeoutDuration <= T#0ms THEN
+      IF (#timeoutDuration <= T#0ms) THEN
         #statBusy := FALSE;
         #statError := TRUE;
         #statStatus := #ERR_INVALID_PARAMETER;

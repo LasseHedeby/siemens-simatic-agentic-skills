@@ -27,7 +27,7 @@ Read [siemens-hmi-unified-v1.0.md](../../../knowledge/siemens-hmi-unified-v1.0.m
    - Apply exact `HMI-NF007` prefixes from [siemens-hmi-unified-v1.0.md](../../../knowledge/siemens-hmi-unified-v1.0.md):
      - System-wide HMI tags `srv*`, faceplate containers `inst*`, graphic containers `gfxInst*`, graphic types & HMI UDTs `type*`, external PLC tags unprefixed.
      - Basic objects (`txt`, `pg`, `gfx`, `rec`, `cir`, `ln`, ...), Elements (`io`, `btn`, `swi`, `cb`, `rb`, `sld`, ...), Controls (`ctlAlarmView`, `ctlTrendView`, `ctlSysDiag`, `sw`, `grp`, ...), Faceplate Property Interfaces (`color`, `list`, `cfgStr`, `int`, `auth`, `bool`, `real`, `uint`).
-   - Include `HMI-NF003` developer info headers in Global Scripts and Faceplate scripts; prefix library elements with `L<Name>_` (≤ 8 chars, `HMI-NF004`).
+   - Include `HMI-NF003` developer info headers in Global Scripts and Faceplate scripts; prefix **every** library type and master copy with `L<Name>_` (≤ 8 chars incl. `L`, `HMI-NF004`) — including Screens, Faceplates, **HMI UDTs (`L<Name>_type*`)**, **Graphic types (`L<Name>_type*`)**, Global Scripts, Tag Tables, and Text/Graphic lists.
 3. **Enforce Reusability, Architecture & Runtime Performance:**
    - Version reusable components via Libraries (`HMI-RU002`) and keep only released types in released projects (`HMI-RU003`).
    - Group related screens/faceplates into folders (`HMI-DA001`) and remove all unused screens, tags, and dead scripts (`HMI-DA009`).

@@ -9,7 +9,7 @@
 - `HMI-ES001` (Rule): TIA Portal UI language set to English.
 - `HMI-GL001`–`GL003` (Rules): Consistent English (US) editing/reference language across PLC & HMI; supply texts in all active project languages.
 - `HMI-NF001`–`NF003` (Rules): Unique English identifiers, meaningful comments/properties, and `NF003` developer info header in scripts.
-- `HMI-NF004` (Rule): Library prefix `L<Name>_` (≤ 8 chars incl. `L`); every library type/master copy carries the prefix.
+- `HMI-NF004` (Rule): Library prefix `L<Name>_` (≤ 8 chars incl. `L`) applies to **every** type and master copy in an HMI library — including Screens, Faceplates (`LExample_<Name>`), **HMI UDTs (`LExample_type<Name>`)**, **Graphic types (`LExample_type<Name>`)**, Global Scripts, Tag Tables, and Text/Graphic lists (excluding standalone demo/example elements).
 - `HMI-RU002` (Rule): Version reusable HMI components entirely via Libraries.
 - `HMI-RU003` (Rule): Keep only **released** library types in released projects.
 - `HMI-RU007` / `RU008` (Rec): Project independently from hardware; use templates.

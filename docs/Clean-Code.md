@@ -50,6 +50,8 @@ Whenever a rule in this document conflicts with an official Siemens guideline in
 | [`CC025`](#cc025) | 💡 Recommendation | [Single State-Mutation Point in State Machines](#cc025) |
 | [`CC026`](#cc026) | ❗ Rule | [Isolated Test Data Blocks (`_TESTING` and `_TESTING_SAFETY`)](#cc026) |
 | [`CC027`](#cc027) | ❗ Rule | [Standardized `TODO` Comments for Pending Work](#cc027) |
+| [`CC028`](#cc028) | ❗ Rule | [Parenthesize Comparison and Relational Expressions](#cc028) |
+| [`CC029`](#cc029) | ❗ Rule | [Multi-Line `IF ... THEN` With Leading Operators and Grouped Parentheses](#cc029) |
 
 ---
 
@@ -59,6 +61,7 @@ Whenever a rule in this document conflicts with an official Siemens guideline in
 > - TIA objects (Blocks, Global DBs, Software Units, Tag Tables): `UpperCamelCase` (`PascalCase`).
 > - Code elements (Variables, DB elements, Parameters, UDTs, NVTs): `lowerCamelCase`.
 > - Local & type prefixes: formal parameters unprefixed; internal statics `stat*`; external-interface statics `ext*`; temporaries `temp*`; multi/parameter instances `inst*`; single-instance DBs `Inst*`; UDT declarations `type*`; NVT declarations `nvt*`; internal library objects `unpub*`.
+> - **Library prefix (`NF004`):** Every type and master copy inside a library carries `L<Name>_` (≤ 8 chars incl. `L`) — **including UDTs (`LExample_type<Name>`)**, **NVTs (`LExample_nvt<Name>`)**, blocks, Global DBs, tag tables, alarm lists, unpublished items (`LExample_Unpub*`, `LExample_unpubType*`, `LExample_unpubNvt*`), global constants (`LEXAMPLE_<NAME>`), and WinCC Unified HMI library types (`LExample_<Name>`, `LExample_type<Name>`). Only standalone demo/example blocks omit the prefix.
 > - Constants & NVT members: `UPPER_SNAKE_CASE`.
 > - **No Hungarian data-type prefixes** (such as `bo`, `r32`, `i16`, `ibo`).
 
@@ -243,7 +246,10 @@ END_IF;
 > **✅ Correct (SCL)** — Follow this pattern:
 
 ```scl
-IF #isReady AND #isConveyorEnabled AND NOT #hasFault THEN
+IF #isReady
+  AND #isConveyorEnabled
+  AND NOT #hasFault
+THEN
   #allowMotion := TRUE;
 END_IF;
 ```
@@ -315,8 +321,9 @@ VAR CONSTANT
   ERR_OVERTEMPERATURE : Word := 16#8401;
 END_VAR
 BEGIN
-  IF (#actualTemperature > #MAX_ALLOWED_TEMPERATURE) OR
-     (#retryCount >= #MAX_RETRY_ATTEMPTS) THEN
+  IF (#actualTemperature > #MAX_ALLOWED_TEMPERATURE)
+    OR (#retryCount >= #MAX_RETRY_ATTEMPTS)
+  THEN
     #instCooldownTimer(IN := TRUE, PT := #COOLDOWN_DURATION);
     #status := #ERR_OVERTEMPERATURE;
   END_IF;
@@ -539,7 +546,7 @@ VAR_INPUT
   maximumVelocity : Real;
 END_VAR
 BEGIN
-  #IsOverspeed := #actualVelocity > #maximumVelocity;
+  #IsOverspeed := (#actualVelocity > #maximumVelocity);
 END_FUNCTION
 ```
 
@@ -617,9 +624,11 @@ END_IF;
 ```scl
 // Flattened with descriptive helper Booleans (1 nesting level)
 #tempIsMachineReady := #isAutoMode AND #isSafetyOk;
-#tempIsTemperatureOk := #actualTemperature <= #MAX_TEMPERATURE;
-#tempCanTransfer := #tempIsMachineReady AND #hasItemArrived AND
-                    NOT #isOutputFull AND #tempIsTemperatureOk;
+#tempIsTemperatureOk := (#actualTemperature <= #MAX_TEMPERATURE);
+#tempCanTransfer := #tempIsMachineReady
+  AND #hasItemArrived
+  AND NOT #isOutputFull
+  AND #tempIsTemperatureOk;
 
 IF #tempCanTransfer THEN
   #startTransfer := TRUE;
@@ -649,7 +658,9 @@ END_IF;
 > **✅ Correct (SCL)** — Follow this pattern:
 
 ```scl
-IF #isSensorActive AND NOT #isFaultPresent THEN
+IF #isSensorActive
+  AND NOT #isFaultPresent
+THEN
   #canCycleStart := TRUE;
 ELSIF #isEmergencyStopped THEN
   #canCycleStart := FALSE;
@@ -687,7 +698,9 @@ REGION Timers
 END_REGION
 
 REGION Control logic
-  IF #isRunning AND #instDwellTimer.Q THEN
+  IF #isRunning
+    AND #instDwellTimer.Q
+  THEN
     #statReleasePart := TRUE;
   ELSE
     #statReleasePart := FALSE;
@@ -772,10 +785,11 @@ BEGIN
   #tempIterations := 0;
   #tempIsFound := FALSE;
 
-  WHILE (#tempIdx <= #tempUpper) AND
-        NOT #tempIsFound AND
-        (#tempIterations < #MAX_SEARCH_ITERATIONS) DO
-    IF #buffer[#tempIdx] = #targetId THEN
+  WHILE (#tempIdx <= #tempUpper)
+    AND NOT #tempIsFound
+    AND (#tempIterations < #MAX_SEARCH_ITERATIONS)
+  DO
+    IF (#buffer[#tempIdx] = #targetId) THEN
       #tempIsFound := TRUE;
     ELSE
       #tempIdx += 1;
@@ -813,9 +827,9 @@ VAR CONSTANT
   MIN_DIVISOR_SECONDS : Real := 0.001;
 END_VAR
 BEGIN
-  #isInPosition := ABS(#actualPosition - #targetPosition) <= #POSITION_TOLERANCE_MM;
+  #isInPosition := (ABS(#actualPosition - #targetPosition) <= #POSITION_TOLERANCE_MM);
 
-  IF ABS(#elapsedSeconds) > #MIN_DIVISOR_SECONDS THEN
+  IF (ABS(#elapsedSeconds) > #MIN_DIVISOR_SECONDS) THEN
     #averageVelocity := #travelDistance / #elapsedSeconds;
     #hasMathError := FALSE;
   ELSE
@@ -845,8 +859,9 @@ Before indexing any array with a dynamic variable (e.g., `#statBuffer[#tempIndex
 > **✅ Correct (SCL)** — Follow this pattern:
 
 ```scl
-IF (#writeIndex >= LOWER_BOUND(ARR := #statBuffer, DIM := 1)) AND
-   (#writeIndex <= UPPER_BOUND(ARR := #statBuffer, DIM := 1)) THEN
+IF (#writeIndex >= LOWER_BOUND(ARR := #statBuffer, DIM := 1))
+  AND (#writeIndex <= UPPER_BOUND(ARR := #statBuffer, DIM := 1))
+THEN
   #statBuffer[#writeIndex] := #inputValue;
   #tempHasBoundsError := FALSE;
 ELSE
@@ -1148,7 +1163,9 @@ REGION State machine
           #statStep := #STEP_LOAD_START;
         END_IF;
       #STEP_ERR_SAFETY:
-        IF #resetError AND NOT #isEmergencyStop THEN
+        IF #resetError
+          AND NOT #isEmergencyStop
+        THEN
           #statStep := #STEP_IDLE;
         END_IF;
       ELSE
@@ -1234,9 +1251,104 @@ END_IF;
 
 ```scl
 // TODO 2026-12-24 JDO: Remove simulated sensor override once optical sensor is wired and tested.
-IF #isPhysicalSensorActive OR "_TESTING".simulateInfeedSensor THEN
+IF #isPhysicalSensorActive
+  OR "_TESTING".simulateInfeedSensor
+THEN
   #statPartDetected := TRUE;
 ELSE
   #statPartDetected := FALSE;
+END_IF;
+```
+
+---
+
+## 8. SCL Expression & Conditional Formatting
+
+<a id="cc028"></a>
+### CC028 — ❗ Rule: Parenthesize Comparison and Relational Expressions
+Every comparison or relational expression using `=`, `<>`, `<`, `<=`, `>`, or `>=` **MUST** be encapsulated in parentheses `()` (aligning with `PLC-NF014` Item 3). Explicit parentheses eliminate ambiguity about operator precedence, simplify online monitoring in TIA Portal, and make compound expressions immediately scannable.
+
+> [!CAUTION]
+> **❌ Incorrect (SCL)** — Avoid this pattern:
+
+```scl
+// Unparenthesized comparisons obscure precedence in compound logic
+IF #actualSpeed > #MIN_SPEED AND #actualSpeed <= #MAX_SPEED OR #errorCode <> 16#0000 THEN
+  #isWithinWindow := #actualPosition >= #LOW_LIMIT AND #actualPosition <= #HIGH_LIMIT;
+END_IF;
+```
+
+> [!TIP]
+> **✅ Correct (SCL)** — Follow this pattern:
+
+```scl
+// Every comparison is clearly encapsulated in parentheses ()
+IF (
+    (#actualSpeed > #MIN_SPEED)
+    AND (#actualSpeed <= #MAX_SPEED)
+  )
+  OR (#errorCode <> #STATUS_OK)
+THEN
+  #isWithinWindow := (#actualPosition >= #LOW_LIMIT)
+    AND (#actualPosition <= #HIGH_LIMIT);
+END_IF;
+```
+
+---
+
+<a id="cc029"></a>
+### CC029 — ❗ Rule: Multi-Line `IF ... THEN` With Leading Operators and Grouped Parentheses
+Whenever an `IF` or `ELSIF` statement evaluates **multiple conditions** (aligning with `PLC-NF014` Item 6):
+1. **One condition per line with leading logical operators:** Put each condition on its own 2-space-indented line and place the logical operator (`AND`, `OR`, `XOR`) **first on every continuation line** — never trailing at the end of the previous line. Place `THEN` on its own line at the same indentation level as `IF`.
+2. **Grouped parentheses on new lines:** Whenever multiple conditions are grouped inside parentheses `( ... )`, put the grouped sub-conditions on **new lines** inside the parentheses and place the closing `)` on its own line so boolean grouping is visually unmistakable.
+
+> [!CAUTION]
+> **❌ Incorrect (SCL)** — Avoid this pattern:
+
+```scl
+// Multiple conditions packed on one line, trailing operators, and inline grouped parentheses
+IF #enable AND #isConnected AND ((#turnLeft XOR #turnRight) OR (#isMaintenance AND #isManualMode)) THEN
+  #allowDrive := TRUE;
+END_IF;
+
+// Trailing logical operators at end of lines make commenting/scanning error-prone
+IF #isAutoMode AND
+   (#actualPressure >= #MIN_PRESSURE) OR
+   (#isOverrideActive AND #isDoorClosed) THEN
+  #startPump := TRUE;
+END_IF;
+```
+
+> [!TIP]
+> **✅ Correct (SCL)** — Follow this pattern:
+
+```scl
+// Leading logical operators, one condition per line, grouped () on new lines, THEN on its own line
+IF #enable
+  AND #isConnected
+  AND (
+    (
+      #turnLeft
+      XOR #turnRight
+    )
+    OR (
+      #isMaintenance
+      AND #isManualMode
+    )
+  )
+THEN
+  #allowDrive := TRUE;
+END_IF;
+
+IF #isAutoMode
+  AND (
+    (#actualPressure >= #MIN_PRESSURE)
+    OR (
+      #isOverrideActive
+      AND #isDoorClosed
+    )
+  )
+THEN
+  #startPump := TRUE;
 END_IF;
 ```
