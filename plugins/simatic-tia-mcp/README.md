@@ -90,3 +90,13 @@ Then enable **SIMATIC TIA Portal MCP** in Antigravity (**Customizations → Plug
 - `GetSourceBlock` / `GetSourceType` stream block source text directly over MCP with zero shared folders required.
 - For bulk `TiaPull` / `TiaPush` workflows and running `audit_simatic.py` locally on Linux, mount the Windows `--export-path` directory on Linux (VM shared folder, SMB share, or WSL `/mnt/...`).
 - Both **SIMATIC SD (`.s7dcl`)** (TIA Portal V20/V21 default in `tia.json`) and classic **`.scl` / `.db` / `.udt`** formats are supported by `audit_simatic.py`.
+
+---
+
+## Third-Party Integrations & Attribution
+
+This companion plugin does **not** vendor or redistribute third-party binaries or source code; users install external dependencies separately:
+
+- **[`heilingbrunner/tiaportal-mcp`](https://github.com/heilingbrunner/tiaportal-mcp)** — *Copyright (c) 2025 J.Heilingbrunner*, MIT License (installed/built separately on the Windows TIA Portal host).
+- **Streamable HTTP Proxy (Linux/remote mode only):** [`supergateway`](https://github.com/supercorp-ai/supergateway) or [`mcp-proxy`](https://github.com/sparfenyuk/mcp-proxy), invoked on demand by the user on the Windows host.
+- **Siemens TIA Portal Openness:** Proprietary Siemens software requiring a valid local Siemens TIA Portal installation and license.

@@ -161,8 +161,10 @@ Copyrighted Siemens PDFs are intentionally excluded from Git via [`.gitignore`](
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines on proposing Clean Code additions, updating templates, and running the automated validation checks.
 
-## License & Trademarks
+## License, Attribution & Trademarks
 
 Released under the [MIT License](./LICENSE).
+
+- **Optional TIA Portal MCP Integration:** Integrates with [`heilingbrunner/tiaportal-mcp`](https://github.com/heilingbrunner/tiaportal-mcp) (*Copyright (c) 2025 J.Heilingbrunner*, MIT License). No third-party binaries or source code are vendored in this repository; users install `tiaportal-mcp` separately on their licensed TIA Portal host.
 
 *Siemens, SIMATIC, S7-1200, S7-1500, STEP 7, TIA Portal, and WinCC Unified are registered trademarks of Siemens AG. This repository is an independent engineering project and is not affiliated with, endorsed by, or sponsored by Siemens AG.*
