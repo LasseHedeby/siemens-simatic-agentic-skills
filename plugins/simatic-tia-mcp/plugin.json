@@ -1,7 +1,7 @@
 {
   "name": "simatic-tia-mcp",
   "displayName": "SIMATIC TIA Portal MCP",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Optional companion plugin integrating heilingbrunner/tiaportal-mcp with Antigravity via direct Stdio (Windows/WSL2) or Streamable HTTP proxy (Linux/remote) for reading, auditing, and gated updating of Siemens TIA Portal projects.",
   "repository": {
     "type": "git",

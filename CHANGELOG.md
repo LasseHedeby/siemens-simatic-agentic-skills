@@ -4,10 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v0.2] - 2026-12-25
 
 ### Added
-- **Optional TIA Portal MCP Companion Plugin (`plugins/simatic-tia-mcp/`):** Adds plug-and-play integration with [`heilingbrunner/tiaportal-mcp`](https://github.com/heilingbrunner/tiaportal-mcp) supporting both **Windows/WSL2 direct Stdio** and **Linux/remote Streamable HTTP** (via `start-tiaportal-mcp-http.ps1` using `supergateway` or `mcp-proxy`), cross-platform installers (`scripts/install-tia-mcp-plugin.sh`, `scripts/install-tia-mcp-plugin.ps1`), MCP safety/approval rules, and the `tiaportal-mcp-bridge` skill.
+- **Optional TIA Portal MCP Companion Plugin (`plugins/simatic-tia-mcp/`):** Adds plug-and-play integration with [`heilingbrunner/tiaportal-mcp`](https://github.com/heilingbrunner/tiaportal-mcp) supporting both **Windows/WSL2 direct Stdio** and **Linux/remote Streamable HTTP** (via `start-tiaportal-mcp-http.ps1` using `supergateway` or `mcp-proxy`), cross-platform installers (`scripts/install-tia-mcp-plugin.sh`, `scripts/install-tia-mcp-plugin.ps1`), MCP safety/approval rules, third-party attribution, and the `tiaportal-mcp-bridge` skill.
 - **Dual-Mode Core Skills & SIMATIC SD (`.s7dcl`) Support:** Upgraded core skills to use `simatic-tiaportal` MCP tools when connected while remaining 100% offline-first on local source files; added `.s7dcl` support to `audit_simatic.py`.
 - **Clean Code Visuals, Anchors & Formatting Rules:** Added GFM callout banners (`❌`/`✅`), anchored Quick-Reference links, library prefix clarifications (`PLC-NF004`/`HMI-NF004` for UDTs/NVTs/HMI types), and `CC028`/`CC029` SCL conditional formatting rules + auditor checks.
 

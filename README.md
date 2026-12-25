@@ -1,6 +1,6 @@
 # Siemens SIMATIC Agentic Skills
 
-[![Version](https://img.shields.io/badge/version-v0.1-blue.svg)](https://github.com/LasseHedeby/siemens-simatic-agentic-skills/releases/tag/v0.1)
+[![Version](https://img.shields.io/badge/version-v0.2-blue.svg)](https://github.com/LasseHedeby/siemens-simatic-agentic-skills/releases/tag/v0.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/SIMATIC-S7--1200%20%7C%20S7--1500-009999.svg)](https://support.industry.siemens.com/cs/ww/en/view/81318674)
 [![Language](https://img.shields.io/badge/IEC%2061131--3-SCL-005f87.svg)](./docs/Clean-Code.md)

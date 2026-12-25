@@ -41,7 +41,7 @@ cat > "${PLUGIN_DIR}/plugin.json" <<'EOF'
 {
   "name": "simatic-engineering",
   "displayName": "SIMATIC Engineering",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Siemens SIMATIC S7-1200/1500 SCL authoring, STEP 7 Safety review, WinCC Unified HMI engineering, and pre-FAT/SAT code auditing aligned with official Siemens Style Guides and Clean Code guidelines.",
   "repository": {
     "type": "git",
