@@ -29,7 +29,7 @@ VERSION : 0.1
     statBusy : Bool;
     statError : Bool;
     statStatus : Word := 16#7000;
-    statStep : DInt := 0;
+    statStep : UInt := 0;
     statDiagnostics : "typeDiagnostics";
     instTimeoutTimer {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
   END_VAR
@@ -40,12 +40,12 @@ VERSION : 0.1
   END_VAR
 
   VAR CONSTANT
-    STEP_IDLE : DInt := 0;
-    STEP_START : DInt := 1000;
-    STEP_EXECUTE : DInt := 1010;
-    STEP_DONE : DInt := 50000;
-    STEP_ERR_GENERIC : DInt := 60000;
-    STEP_ERR_TIMEOUT : DInt := 60100;
+    STEP_IDLE : UInt := 0;
+    STEP_START : UInt := 1000;
+    STEP_EXECUTE : UInt := 1010;
+    STEP_DONE : UInt := 50000;
+    STEP_ERR_GENERIC : UInt := 60000;
+    STEP_ERR_TIMEOUT : UInt := 60100;
     STATUS_EXECUTION_FINISHED : Word := 16#0000;
     STATUS_NO_CALL : Word := 16#7000;
     STATUS_FIRST_CALL : Word := 16#7001;
@@ -93,14 +93,14 @@ BEGIN
       #statStatus := #STATUS_FIRST_CALL;
       #statDiagnostics.status := #STATUS_NO_CALL;
       #statDiagnostics.subfunctionStatus := 16#0000_0000;
-      #statDiagnostics.stateNumber := #STEP_IDLE;
+      #statDiagnostics.stateNumber := UINT_TO_DINT(#STEP_IDLE);
 
       IF (#timeoutDuration <= T#0ms) THEN
         #statBusy := FALSE;
         #statError := TRUE;
         #statStatus := #ERR_INVALID_PARAMETER;
         #statDiagnostics.status := #ERR_INVALID_PARAMETER;
-        #statDiagnostics.stateNumber := #STEP_IDLE;
+        #statDiagnostics.stateNumber := UINT_TO_DINT(#STEP_IDLE);
         #statStep := #STEP_IDLE;
       ELSE
         #statStep := #STEP_START;
@@ -114,50 +114,62 @@ BEGIN
     END_IF;
   END_REGION
 
-  REGION State machine
+  REGION ===== STATE MACHINE =====
     CASE #statStep OF
       #STEP_IDLE:
-        REGION ===== 0-999: IDLE =====
+        REGION ===== IDLE =====
+        END_REGION
+        REGION 0 : Idle
           #tempIsTimerActive := FALSE;
         END_REGION
 
+        REGION ===== EXECUTION =====
+        END_REGION
       #STEP_START:
-        REGION ===== 1000-1999: EXECUTION =====
+        REGION 1000 : Start execution
           #tempIsTimerActive := TRUE;
           #statStep := #STEP_EXECUTE;
         END_REGION
 
       #STEP_EXECUTE:
-        #tempIsTimerActive := TRUE;
-        IF #instTimeoutTimer.Q THEN
-          #statStep := #STEP_ERR_TIMEOUT;
-        END_IF;
+        REGION 1010 : Wait for execution completion
+          #tempIsTimerActive := TRUE;
+          IF #instTimeoutTimer.Q THEN
+            #statStep := #STEP_ERR_TIMEOUT;
+          END_IF;
+        END_REGION
 
+        REGION ===== DONE =====
+        END_REGION
       #STEP_DONE:
-        REGION ===== 50000: DONE =====
+        REGION 50000 : Execution done
           #statBusy := FALSE;
           #statDone := TRUE;
           #statStatus := #STATUS_EXECUTION_FINISHED;
           #statStep := #STEP_IDLE;
         END_REGION
 
+        REGION ===== ERROR =====
+        END_REGION
+      #STEP_ERR_GENERIC:
+        REGION 60000 : Undefined state error
+          #statBusy := FALSE;
+          #statError := TRUE;
+          #statStatus := #ERR_UNDEFINED_STATE;
+          #statDiagnostics.status := #ERR_UNDEFINED_STATE;
+          #statDiagnostics.stateNumber := UINT_TO_DINT(#statStep);
+          #statStep := #STEP_IDLE;
+        END_REGION
+
       #STEP_ERR_TIMEOUT:
-        REGION ===== 60000-65000: ERROR HANDLING =====
+        REGION 60100 : Execution timeout
           #statBusy := FALSE;
           #statError := TRUE;
           #statStatus := #ERR_EXECUTION_TIMEOUT;
           #statDiagnostics.status := #ERR_EXECUTION_TIMEOUT;
-          #statDiagnostics.stateNumber := #statStep;
+          #statDiagnostics.stateNumber := UINT_TO_DINT(#statStep);
           #statStep := #STEP_IDLE;
         END_REGION
-
-      #STEP_ERR_GENERIC:
-        #statBusy := FALSE;
-        #statError := TRUE;
-        #statStatus := #ERR_UNDEFINED_STATE;
-        #statDiagnostics.status := #ERR_UNDEFINED_STATE;
-        #statDiagnostics.stateNumber := #statStep;
-        #statStep := #STEP_IDLE;
 
       ELSE
         #statStep := #STEP_ERR_GENERIC;

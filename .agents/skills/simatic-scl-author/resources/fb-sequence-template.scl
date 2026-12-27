@@ -19,7 +19,7 @@ VERSION : 0.1
   END_VAR
 
   VAR
-    statStep : DInt := 0;
+    statStep : UInt := 0;
     statStatus : Word := 16#7000;
     instStepTimer {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
   END_VAR
@@ -31,13 +31,13 @@ VERSION : 0.1
   END_VAR
 
   VAR CONSTANT
-    STEP_IDLE : DInt := 0;
-    STEP_LOAD_START : DInt := 1000;
-    STEP_LOAD_WAIT_CLAMP : DInt := 1010;
-    STEP_DONE : DInt := 50000;
-    STEP_ERR_GENERIC : DInt := 60000;
-    STEP_ERR_TIMEOUT : DInt := 60100;
-    STEP_ERR_SAFETY : DInt := 60200;
+    STEP_IDLE : UInt := 0;
+    STEP_LOAD_START : UInt := 1000;
+    STEP_LOAD_WAIT_CLAMP : UInt := 1010;
+    STEP_DONE : UInt := 50000;
+    STEP_ERR_GENERIC : UInt := 60000;
+    STEP_ERR_TIMEOUT : UInt := 60100;
+    STEP_ERR_SAFETY : UInt := 60200;
     STATUS_DONE : Word := 16#0000;
     STATUS_IDLE : Word := 16#7000;
     STATUS_ACTIVE : Word := 16#7002;
@@ -74,7 +74,7 @@ BEGIN
     #tempAbortToSafetyFault := NOT #isSafetyOk AND (#statStep <> #STEP_IDLE);
   END_REGION
 
-  REGION State machine
+  REGION ===== STATE MACHINE =====
     // Single authoritative state-mutation point (CC025)
     IF #tempAbortToSafetyFault THEN
       #statStep := #STEP_ERR_SAFETY;
@@ -82,7 +82,9 @@ BEGIN
     ELSE
       CASE #statStep OF
         #STEP_IDLE:
-          REGION ===== 0-999: IDLE / INITIALIZATION =====
+          REGION ===== IDLE / INITIALIZATION =====
+          END_REGION
+          REGION 0 : Idle
             #statStatus := #STATUS_IDLE;
             IF #execute
               AND #isSafetyOk
@@ -92,25 +94,31 @@ BEGIN
             END_IF;
           END_REGION
 
+          REGION ===== LOAD =====
+          END_REGION
         #STEP_LOAD_START:
-          REGION ===== 1000-1999: LOAD =====
+          REGION 1000 : Start load
             #tempCloseClamp := TRUE;
             #statStep := #STEP_LOAD_WAIT_CLAMP;
           END_REGION
 
         #STEP_LOAD_WAIT_CLAMP:
-          #tempCloseClamp := TRUE;
-          #tempRunStepTimer := TRUE;
-          IF #isClampClosed THEN
-            #statStep := #STEP_DONE;
-            #statStatus := #STATUS_DONE;
-          ELSIF #instStepTimer.Q THEN
-            #statStep := #STEP_ERR_TIMEOUT;
-            #statStatus := #ERR_TIMEOUT;
-          END_IF;
+          REGION 1010 : Wait for clamp closed
+            #tempCloseClamp := TRUE;
+            #tempRunStepTimer := TRUE;
+            IF #isClampClosed THEN
+              #statStep := #STEP_DONE;
+              #statStatus := #STATUS_DONE;
+            ELSIF #instStepTimer.Q THEN
+              #statStep := #STEP_ERR_TIMEOUT;
+              #statStatus := #ERR_TIMEOUT;
+            END_IF;
+          END_REGION
 
+          REGION ===== DONE =====
+          END_REGION
         #STEP_DONE:
-          REGION ===== 50000: SEQUENCE DONE =====
+          REGION 50000 : Sequence done
             #tempCloseClamp := TRUE;
             IF NOT #execute THEN
               #statStep := #STEP_IDLE;
@@ -118,10 +126,30 @@ BEGIN
             END_IF;
           END_REGION
 
-        #STEP_ERR_GENERIC,
-        #STEP_ERR_TIMEOUT,
+          REGION ===== ERROR =====
+          END_REGION
+        #STEP_ERR_GENERIC:
+          REGION 60000 : Step number error
+            IF #resetError
+              AND #isSafetyOk
+            THEN
+              #statStep := #STEP_IDLE;
+              #statStatus := #STATUS_IDLE;
+            END_IF;
+          END_REGION
+
+        #STEP_ERR_TIMEOUT:
+          REGION 60100 : Sequence timeout
+            IF #resetError
+              AND #isSafetyOk
+            THEN
+              #statStep := #STEP_IDLE;
+              #statStatus := #STATUS_IDLE;
+            END_IF;
+          END_REGION
+
         #STEP_ERR_SAFETY:
-          REGION ===== 60000-65000: ERROR HANDLING =====
+          REGION 60200 : Safety fault
             IF #resetError
               AND #isSafetyOk
             THEN

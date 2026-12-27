@@ -998,6 +998,7 @@ END_FUNCTION_BLOCK
 State-machine sequences **SHOULD** follow a consistent, expandable step-numbering layout backed by a Named Value Data Type (`nvt*`, preferred per Siemens `DA019`) or `UPPER_SNAKE_CASE` constants (never raw magic numbers):
 - **Group Related Actions into 1000-Wide Ranges:** Assign each logical phase (e.g., Load, Pick, Place, Unload) its own 1000-number block to permit future insertions without renumbering.
 - **Step Increments of 10:** Number steps in increments of 10 (e.g., `2000`, `2010`, `2020`) to leave space for intermediate steps.
+- **Data Type (`UInt`):** Declare step numbers and `#statStep` as **`UInt`** (`0..65535`), which fits the full `0–65000` range cleanly in 16 bits without allowing negative step numbers (whereas 16-bit signed `Int` tops out at `32767`).
 - **Standard Reserved Ranges:**
 
 | Step Range | Category | Typical Use |
@@ -1006,7 +1007,8 @@ State-machine sequences **SHOULD** follow a consistent, expandable step-numberin
 | `50000` | Sequence Done | Universal fixed completion state |
 | `60000` – `65000` | Error Steps | Fault reactions & operator recovery (e.g., `60000` generic, `60100` timeout, `60200` safety, `60300` communication) |
 
-- **Visual Navigation:** Wrap each step category in an ALL-CAPS `REGION` headline with consistent dividers.
+- **Visual Category Dividers:** Insert empty ALL-CAPS divider regions (`REGION ===== CATEGORY =====` / `END_REGION`) before each step category so TIA Portal's Content Window groups phases cleanly.
+- **Dedicated Region per Step:** Wrap **every individual step** in its own `REGION <Step number> : <Descriptive step text>` block (e.g., `REGION 1000 : Start load`, `REGION 60100 : Sequence timeout`) so every step is directly clickable in TIA Portal's Content Window.
 
 > [!CAUTION]
 > **❌ Incorrect (SCL)** — Avoid this pattern:
@@ -1032,47 +1034,65 @@ END_CASE;
 ```scl
 FUNCTION_BLOCK "LoadSequence"
 VAR CONSTANT
-  STEP_IDLE : DInt := 0;
-  STEP_LOAD_START : DInt := 1000;
-  STEP_LOAD_CLAMP : DInt := 1010;
-  STEP_DONE : DInt := 50000;
-  STEP_ERR_GENERIC : DInt := 60000;
-  STEP_ERR_TIMEOUT : DInt := 60100;
+  STEP_IDLE : UInt := 0;
+  STEP_LOAD_START : UInt := 1000;
+  STEP_LOAD_CLAMP : UInt := 1010;
+  STEP_DONE : UInt := 50000;
+  STEP_ERR_GENERIC : UInt := 60000;
+  STEP_ERR_TIMEOUT : UInt := 60100;
 END_VAR
 BEGIN
   REGION ===== STATE MACHINE =====
     CASE #statStep OF
       #STEP_IDLE:
-        REGION ===== 0-999: IDLE / INITIALIZATION =====
+        REGION ===== IDLE / INITIALIZATION =====
+        END_REGION
+        REGION 0 : Idle
           IF #execute THEN
             #statStep := #STEP_LOAD_START;
           END_IF;
         END_REGION
 
+        REGION ===== LOAD =====
+        END_REGION
       #STEP_LOAD_START:
-        REGION ===== 1000-1999: LOAD =====
+        REGION 1000 : Start load
           #statClampRequest := TRUE;
           #statStep := #STEP_LOAD_CLAMP;
         END_REGION
 
       #STEP_LOAD_CLAMP:
-        IF #isClamped THEN
-          #statStep := #STEP_DONE;
-        ELSIF #instClampTimeout.Q THEN
-          #statStep := #STEP_ERR_TIMEOUT;
-        END_IF;
+        REGION 1010 : Check for clamping
+          IF #isClamped THEN
+            #statStep := #STEP_DONE;
+          ELSIF #instClampTimeout.Q THEN
+            #statStep := #STEP_ERR_TIMEOUT;
+          END_IF;
+        END_REGION
 
+        REGION ===== DONE =====
+        END_REGION
       #STEP_DONE:
-        REGION ===== 50000: SEQUENCE DONE =====
+        REGION 50000 : Sequence done
           #statIsDone := TRUE;
           IF NOT #execute THEN
             #statStep := #STEP_IDLE;
           END_IF;
         END_REGION
 
-      #STEP_ERR_GENERIC,
+        REGION ===== ERROR =====
+        END_REGION
+      #STEP_ERR_GENERIC:
+        REGION 60000 : Step number error
+          #statHasError := TRUE;
+          IF #resetError THEN
+            #statHasError := FALSE;
+            #statStep := #STEP_IDLE;
+          END_IF;
+        END_REGION
+
       #STEP_ERR_TIMEOUT:
-        REGION ===== 60000-65000: ERROR HANDLING =====
+        REGION 60100 : Sequence timeout
           #statHasError := TRUE;
           IF #resetError THEN
             #statHasError := FALSE;

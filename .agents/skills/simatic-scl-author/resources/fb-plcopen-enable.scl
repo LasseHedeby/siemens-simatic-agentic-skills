@@ -20,7 +20,7 @@ VERSION : 0.1
     statBusy : Bool;
     statError : Bool;
     statStatus : Word := 16#7000;
-    statStep : DInt := 0;
+    statStep : UInt := 0;
     statDiagnostics : "typeDiagnostics";
   END_VAR
 
@@ -29,11 +29,11 @@ VERSION : 0.1
   END_VAR
 
   VAR CONSTANT
-    STEP_DISABLED : DInt := 0;
-    STEP_INITIALIZING : DInt := 1000;
-    STEP_ACTIVE : DInt := 1010;
-    STEP_STOPPING : DInt := 2000;
-    STEP_ERR_GENERIC : DInt := 60000;
+    STEP_DISABLED : UInt := 0;
+    STEP_INITIALIZING : UInt := 1000;
+    STEP_ACTIVE : UInt := 1010;
+    STEP_STOPPING : UInt := 2000;
+    STEP_ERR_GENERIC : UInt := 60000;
     STATUS_NO_CALL : Word := 16#7000;
     STATUS_FIRST_CALL : Word := 16#7001;
     STATUS_SUBSEQUENT_CALL : Word := 16#7002;
@@ -75,21 +75,25 @@ BEGIN
       #statStatus := #STATUS_FIRST_CALL;
       #statDiagnostics.status := #STATUS_NO_CALL;
       #statDiagnostics.subfunctionStatus := 16#0000_0000;
-      #statDiagnostics.stateNumber := #STEP_DISABLED;
+      #statDiagnostics.stateNumber := UINT_TO_DINT(#STEP_DISABLED);
       #statStep := #STEP_INITIALIZING;
     END_IF;
 
     CASE #statStep OF
       #STEP_DISABLED:
-        REGION ===== 0-999: DISABLED =====
+        REGION ===== DISABLED =====
+        END_REGION
+        REGION 0 : Disabled
           #statValid := FALSE;
           #statBusy := FALSE;
           #statError := FALSE;
           #statStatus := #STATUS_NO_CALL;
         END_REGION
 
+        REGION ===== ACTIVE OPERATION =====
+        END_REGION
       #STEP_INITIALIZING:
-        REGION ===== 1000-1999: ACTIVE OPERATION =====
+        REGION 1000 : Initializing
           #statBusy := TRUE;
           #statStatus := #STATUS_SUBSEQUENT_CALL;
           IF NOT #enable THEN
@@ -101,29 +105,35 @@ BEGIN
         END_REGION
 
       #STEP_ACTIVE:
-        #statBusy := TRUE;
-        #statValid := TRUE;
-        #statStatus := #STATUS_SUBSEQUENT_CALL;
-        IF NOT #enable THEN
-          #statStep := #STEP_STOPPING;
-        END_IF;
+        REGION 1010 : Active operation
+          #statBusy := TRUE;
+          #statValid := TRUE;
+          #statStatus := #STATUS_SUBSEQUENT_CALL;
+          IF NOT #enable THEN
+            #statStep := #STEP_STOPPING;
+          END_IF;
+        END_REGION
 
+        REGION ===== STOPPING =====
+        END_REGION
       #STEP_STOPPING:
-        REGION ===== 2000-2999: STOPPING =====
+        REGION 2000 : Stopping
           #statValid := FALSE;
           #statBusy := FALSE;
           #statStatus := #STATUS_NO_CALL;
           #statStep := #STEP_DISABLED;
         END_REGION
 
+        REGION ===== ERROR =====
+        END_REGION
       #STEP_ERR_GENERIC:
-        REGION ===== 60000-65000: ERROR HANDLING =====
+        REGION 60000 : Undefined state error
           #statValid := FALSE;
           #statBusy := FALSE;
           #statError := TRUE;
           #statStatus := #ERR_UNDEFINED_STATE;
           #statDiagnostics.status := #ERR_UNDEFINED_STATE;
-          #statDiagnostics.stateNumber := #statStep;
+          #statDiagnostics.stateNumber := UINT_TO_DINT(#statStep);
           IF #resetError
             OR NOT #enable
           THEN
