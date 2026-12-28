@@ -52,6 +52,7 @@ Whenever a rule in this document conflicts with an official Siemens guideline in
 | [`CC027`](#cc027) | ❗ Rule | [Standardized `TODO` Comments for Pending Work](#cc027) |
 | [`CC028`](#cc028) | ❗ Rule | [Parenthesize Comparison and Relational Expressions](#cc028) |
 | [`CC029`](#cc029) | ❗ Rule | [Multi-Line `IF ... THEN` With Leading Operators and Grouped Parentheses](#cc029) |
+| [`CC030`](#cc030) | ❗ Rule | [Use `CASE` for Machine-Specific Logic & Sequences (`IF ... THEN` Only in Reusable / Library Code)](#cc030) |
 
 ---
 
@@ -995,7 +996,7 @@ END_FUNCTION_BLOCK
 
 <a id="cc023"></a>
 ### CC023 — 💡 Recommendation: Universal Organization of Sequence Steps
-State-machine sequences **SHOULD** follow a consistent, expandable step-numbering layout backed by a Named Value Data Type (`nvt*`, preferred per Siemens `DA019`) or `UPPER_SNAKE_CASE` constants (never raw magic numbers):
+State-machine sequences **SHOULD** follow a consistent, expandable step-numbering layout backed by a Named Value Data Type (`nvt*`, preferred per Siemens `DA019`) or `UPPER_SNAKE_CASE` constants (never raw magic numbers). *(See [`CC030`](#cc030) for when to dispatch steps with `CASE` vs. sequential `IF ... THEN`.)*
 - **Group Related Actions into 1000-Wide Ranges:** Assign each logical phase (e.g., Load, Pick, Place, Unload) its own 1000-number block to permit future insertions without renumbering.
 - **Step Increments of 10:** Number steps in increments of 10 (e.g., `2000`, `2010`, `2020`) to leave space for intermediate steps.
 - **Data Type (`UInt`):** Declare step numbers and `#statStep` as **`UInt`** (`0..65535`), which fits the full `0–65000` range cleanly in 16 bits without allowing negative step numbers (whereas 16-bit signed `Int` tops out at `32767`).
@@ -1282,7 +1283,7 @@ END_IF;
 
 ---
 
-## 8. SCL Expression & Conditional Formatting
+## 8. SCL Expression, Conditional & State-Machine Dispatch Rules
 
 <a id="cc028"></a>
 ### CC028 — ❗ Rule: Parenthesize Comparison and Relational Expressions
@@ -1371,4 +1372,155 @@ IF #isAutoMode
 THEN
   #startPump := TRUE;
 END_IF;
+```
+
+---
+
+<a id="cc030"></a>
+### CC030 — ❗ Rule: Use `CASE` for Machine-Specific Logic & Sequences (`IF ... THEN` Only in Reusable / Library Code)
+State machines in SCL can be dispatched either via `CASE` or via sequential `IF (#statStep = ...) THEN` blocks. Choose the mechanism strictly by scope (aligning with `PLC-DA016` and `PLC-DA017`):
+
+- **Machine-Specific Logic & Sequences — `CASE` ONLY (Mandatory):**
+  - All machine-specific logic, station control, and process orchestration sequences **MUST** be implemented with `CASE ... OF ... ELSE ... END_CASE;`.
+  - **Fewer Typos & Built-In Fault Catch:** Mandatory `ELSE` catches invalid or mistyped step numbers automatically (`PLC-DA017`).
+  - **Predictable Scan-by-Scan Execution:** Strictly one step executes per PLC cycle, making online monitoring, commissioning, and fault tracing deterministic.
+  - **Cleaner Code:** Avoids repetitive `IF (#statStep = ...) THEN ... END_IF;` boilerplate across complex machine sequences.
+- **Reusable Code, Library Elements & Self-Contained FBs — Sequential `IF ... THEN` Permitted:**
+  - Inside **self-contained, reusable code** (functions, library elements, drivers, parsers, and reusable FBs — even with many steps such as a 30-step internal routine), sequential `IF (#statStep = #STEP_*) THEN` blocks are permitted when **multi-step progression within a single PLC scan** provides faster, lower-latency transitions.
+  - **Trade-Offs & Guardrails:**
+    - *Higher Computation Load:* Every `IF` condition is evaluated on every scan — monitor scan-time impact on large FBs.
+    - *Explicit Invalid-Step Guard:* Because sequential `IF` blocks have no automatic `CASE ... ELSE` catch-all, track whether a valid step matched (e.g., `#tempIsValidStep`) and route unknown step numbers to `#STEP_ERR_GENERIC`.
+
+| Aspect | `CASE` (Mandatory for Machine-Specific Logic) | Sequential `IF ... THEN` (Reusable / Library Code Only) |
+| :--- | :--- | :--- |
+| **Allowed Scope** | All machine-specific logic & station sequences | Self-contained functions, library elements & reusable FBs |
+| **Transitions per Scan** | Strictly 1 step per PLC scan (deterministic) | Multiple steps possible in 1 scan (faster transitions) |
+| **Typo / Invalid-Step Safety** | Automatic via mandatory `ELSE` (`PLC-DA017`) | Requires explicit invalid-step guard variable |
+| **CPU Evaluation Load** | Low (single jump dispatch) | Higher (every `IF` evaluated every scan) |
+| **Readability** | Compact, zero repetitive `END_IF` clutter | More verbose; requires disciplined `REGION` layout |
+
+> [!CAUTION]
+> **❌ Incorrect (SCL)** — Avoid sequential `IF ... THEN` in a machine logic sequence (and without an invalid-step guard):
+
+```scl
+// Machine station sequence using sequential IF...THEN — prohibited for machine logic
+FUNCTION_BLOCK "InfeedStationSequence"
+BEGIN
+  IF (#statStep = #STEP_IDLE) THEN
+    IF #execute THEN
+      #statStep := #STEP_LOAD_START;
+    END_IF;
+  END_IF;
+
+  // Can execute in the SAME scan as STEP_IDLE, hiding intermediate machine states
+  IF (#statStep = #STEP_LOAD_START) THEN
+    #statClampRequest := TRUE;
+    #statStep := #STEP_LOAD_CLAMP;
+  END_IF;
+  // No ELSE catch-all if #statStep holds an invalid value!
+END_FUNCTION_BLOCK
+```
+
+> [!TIP]
+> **✅ Correct (SCL) — Machine Logic Sequence (`CASE` — mandatory):**
+
+```scl
+// Machine logic sequences ALWAYS use CASE for 1-step-per-scan determinism and ELSE protection
+FUNCTION_BLOCK "InfeedStationSequence"
+BEGIN
+  REGION ===== STATE MACHINE =====
+    CASE #statStep OF
+      #STEP_IDLE:
+        REGION 0 : Idle
+          IF #execute THEN
+            #statStep := #STEP_LOAD_START;
+          END_IF;
+        END_REGION
+
+      #STEP_LOAD_START:
+        REGION 1000 : Start load
+          #statClampRequest := TRUE;
+          #statStep := #STEP_LOAD_CLAMP;
+        END_REGION
+
+      ELSE
+        #statStep := #STEP_ERR_GENERIC;
+    END_CASE;
+  END_REGION
+END_FUNCTION_BLOCK
+```
+
+> [!TIP]
+> **✅ Correct (SCL) — Reusable / Library FB (Sequential `IF ... THEN` — permitted for fast single-scan transitions):**
+
+```scl
+// Reusable library FB: sequential IF...THEN allows multi-step completion in 1 scan
+FUNCTION_BLOCK "LCom_TelegramParser"
+VAR
+  statStep : UInt := 0;
+END_VAR
+VAR_TEMP
+  tempIsValidStep : Bool;
+END_VAR
+VAR CONSTANT
+  STEP_IDLE : UInt := 0;
+  STEP_CHECK_HEADER : UInt := 1000;
+  STEP_EXTRACT_PAYLOAD : UInt := 1010;
+  STEP_DONE : UInt := 50000;
+  STEP_ERR_GENERIC : UInt := 60000;
+END_VAR
+BEGIN
+  REGION Initialization
+    #tempIsValidStep := FALSE;
+  END_REGION
+
+  REGION ===== INTERNAL STATE MACHINE =====
+    REGION 0 : Idle
+      IF (#statStep = #STEP_IDLE) THEN
+        #tempIsValidStep := TRUE;
+        IF #hasNewFrame THEN
+          #statStep := #STEP_CHECK_HEADER;
+        END_IF;
+      END_IF;
+    END_REGION
+
+    REGION 1000 : Check header
+      IF (#statStep = #STEP_CHECK_HEADER) THEN
+        #tempIsValidStep := TRUE;
+        IF #isHeaderValid THEN
+          #statStep := #STEP_EXTRACT_PAYLOAD;
+        ELSE
+          #statStep := #STEP_ERR_GENERIC;
+        END_IF;
+      END_IF;
+    END_REGION
+
+    REGION 1010 : Extract payload
+      IF (#statStep = #STEP_EXTRACT_PAYLOAD) THEN
+        #tempIsValidStep := TRUE;
+        #statPayloadLength := #headerLength;
+        #statStep := #STEP_DONE;
+      END_IF;
+    END_REGION
+
+    REGION 50000 : Done
+      IF (#statStep = #STEP_DONE) THEN
+        #tempIsValidStep := TRUE;
+        #statIsParsed := TRUE;
+        #statStep := #STEP_IDLE;
+      END_IF;
+    END_REGION
+
+    REGION 60000 : Invalid step guard
+      IF (#statStep = #STEP_ERR_GENERIC) THEN
+        #tempIsValidStep := TRUE;
+        #statHasError := TRUE;
+      END_IF;
+
+      IF NOT #tempIsValidStep THEN
+        #statStep := #STEP_ERR_GENERIC;
+      END_IF;
+    END_REGION
+  END_REGION
+END_FUNCTION_BLOCK
 ```

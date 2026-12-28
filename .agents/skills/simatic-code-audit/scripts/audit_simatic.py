@@ -6,7 +6,7 @@ Checks artifacts against the 4-tier workspace standard:
   Tier 1: Siemens Safety Guideline V1.6 (SAF-*)
   Tier 2: Siemens PLC Style Guide V2.1.0 (PLC-*) & WinCC Unified HMI V1.0 (HMI-*)
   Tier 3: Siemens Programming Guideline V1.6
-  Tier 4: SIMATIC PLC Clean Code Guidelines V1.0 (CC001-CC029)
+  Tier 4: SIMATIC PLC Clean Code Guidelines V1.0 (CC001-CC030)
 
 Usage:
   python3 audit_simatic.py <path> [<path> ...] [--stage DEV|FAT|SAT] [--format markdown|json]

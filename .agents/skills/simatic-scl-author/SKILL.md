@@ -4,7 +4,7 @@ description: >-
   Authors or refactors SIMATIC S7-1200/1500 SCL Function Blocks (FB), Functions (FC),
   Global DBs, UDTs, NVTs, and sequence state machines following Siemens Programming
   Style Guide V2.1.0 (Tier 2 authority) and SIMATIC PLC Clean Code Guidelines V1.0
-  (CC001-CC029). Use when creating, refactoring, or templating TIA Portal SCL code.
+  (CC001-CC030). Use when creating, refactoring, or templating TIA Portal SCL code.
   Do NOT use for fail-safe F-LAD/F-FBD safety blocks, WinCC Unified JavaScript scripts,
   or legacy S7-300/400 STL/AWL code.
 ---
@@ -15,7 +15,7 @@ description: >-
 Read before authoring:
 - [siemens-plc-styleguide-v2.1.md](../../../knowledge/siemens-plc-styleguide-v2.1.md)
 - [naming-and-prefixes.md](../../../knowledge/naming-and-prefixes.md)
-- [Clean-Code.md](../../../docs/Clean-Code.md) (for full SCL `CC001`–`CC029` patterns)
+- [Clean-Code.md](../../../docs/Clean-Code.md) (for full SCL `CC001`–`CC030` patterns)
 
 ## Starter Templates (`./resources/`)
 Start from the matching verified template when scaffolding new blocks:
@@ -54,7 +54,7 @@ Start from the matching verified template when scaffolding new blocks:
    - **Call all timers (`TON`/`TOF`/`TP`) and edge detectors (`R_TRIG`/`F_TRIG`) unconditionally every scan** in a dedicated `REGION` (`CC015`).
    - Initialize `temp*` and safe defaults at scan start (`PLC-SE002`), avoid sticky outputs, and assign each `VAR_OUTPUT` once in `REGION Output mapping` (`PLC-DA008`, `CC016`).
    - Keep nesting ≤ 3 levels (`CC013`); use direct Booleans (`CC014`); prefer `CASE` with mandatory `ELSE` (`PLC-DA016`, `PLC-DA017`); declare loop counters as `DInt` (`PLC-PE008`); use slice access over bit masking (`PLC-PE010`); copy I/O or TO tags once per scan (`PLC-PE017`).
-   - For state machines (`CC023`–`CC025`, `PLC-DA019`): declare step numbers as `UInt` (`0..65535`) using 1000-wide ranges in steps of 10 (`0–999` Idle/Init, `50000` Done, `60000–65000` Errors) in `nvt*` or `UPPER_SNAKE_CASE` constants; separate categories with empty `REGION ===== CATEGORY =====` / `END_REGION` dividers and wrap **every individual step** in its own `REGION <Step number> : <Descriptive step text>` block; keep a single `#statStep` mutation point; expose semantic status outputs so no external block ever inspects `#statStep`.
+   - For state machines (`CC023`–`CC025`, `CC030`, `PLC-DA019`): **always use `CASE` (with mandatory `ELSE`) for machine-specific logic and sequences**; reserve sequential `IF (#statStep = ...) THEN` state machines strictly for self-contained functions, library elements, and reusable FBs where multi-step same-scan progression is needed (with an explicit invalid-step guard). Declare step numbers as `UInt` (`0..65535`) using 1000-wide ranges in steps of 10 (`0–999` Idle/Init, `50000` Done, `60000–65000` Errors) in `nvt*` or `UPPER_SNAKE_CASE` constants; separate categories with empty `REGION ===== CATEGORY =====` / `END_REGION` dividers and wrap **every individual step** in its own `REGION <Step number> : <Descriptive step text>` block; keep a single `#statStep` mutation point; expose semantic status outputs so no external block ever inspects `#statStep`.
    - Use `PLC-DA014` hex `status` ranges and `PLC-DA015` `typeDiagnostics` on async blocks.
 4. **Defensive Guards & Comment Hygiene:**
    - Guard all dynamic array accesses with `LOWER_BOUND`/`UPPER_BOUND` (`CC019`); use explicit constant indices for semantic arrays (`CC020`).
