@@ -1,6 +1,6 @@
 # SIMATIC PLC Clean Code Guidelines
 
-**Version:** 1.0 (Initial Document)
+**Version:** 1.1
 
 ## Purpose & Precedence
 
@@ -53,6 +53,8 @@ Whenever a rule in this document conflicts with an official Siemens guideline in
 | [`CC028`](#cc028) | ❗ Rule | [Parenthesize Comparison and Relational Expressions](#cc028) |
 | [`CC029`](#cc029) | ❗ Rule | [Multi-Line `IF ... THEN` With Leading Operators and Grouped Parentheses](#cc029) |
 | [`CC030`](#cc030) | ❗ Rule | [Use `CASE` for Machine-Specific Logic & Sequences (`IF ... THEN` Only in Reusable / Library Code)](#cc030) |
+| [`CC031`](#cc031) | 💡 Recommendation | [Encapsulate Nested Conditionals Into Pure Helper Functions (`FC`)](#cc031) |
+| [`CC032`](#cc032) | ❗ Rule | [Validate Preconditions and Return Early (`RETURN`) in Functions (`FC`)](#cc032) |
 
 ---
 
@@ -599,7 +601,7 @@ END_FUNCTION_BLOCK
 
 <a id="cc013"></a>
 ### CC013 — 💡 Recommendation: Flatten Nested Logic (Maximum 3 Nesting Levels)
-Nested SCL control structures (`IF-THEN`, `FOR`, `WHILE`) **SHOULD NOT** exceed **3 levels of depth**. Flatten deep logic ("arrow code") by using `CASE` statements (with a mandatory `ELSE` branch), extracting helper Booleans (`temp*`), or delegating sub-tasks to helper FCs/FBs.
+Nested SCL control structures (`IF-THEN`, `FOR`, `WHILE`) **SHOULD NOT** exceed **3 levels of depth**. Flatten deep logic ("arrow code") by using `CASE` statements (with a mandatory `ELSE` branch), extracting helper Booleans (`temp*`), applying early `RETURN` guard clauses in `FC`s ([`CC032`](#cc032)), or encapsulating nested conditionals into pure helper `FC`s ([`CC031`](#cc031)).
 
 > [!CAUTION]
 > **❌ Incorrect (SCL)** — Avoid this pattern:
@@ -1523,4 +1525,190 @@ BEGIN
     END_REGION
   END_REGION
 END_FUNCTION_BLOCK
+```
+
+---
+
+<a id="cc031"></a>
+### CC031 — 💡 Recommendation: Encapsulate Nested Conditionals Into Pure Helper Functions (`FC`)
+When nested `IF / ELSIF / ELSE` decision trees evaluate a cohesive domain rule (such as speed-zone classification, tolerance grading, or operating-mode permissives), encapsulate that nested conditional logic into a descriptively named, pure helper Function (`FC`, [`CC011`](#cc011)) instead of embedding it inline inside a larger block. Extracting decision trees clarifies intent at the call site, eliminates deep nesting ([`CC013`](#cc013)), enables isolated unit testing, and promotes reuse ([`CC010`](#cc010)).
+
+> [!CAUTION]
+> **❌ Incorrect (SCL)** — Avoid burying nested decision trees inline inside a sequence or controller FB:
+
+```scl
+// Deeply nested speed-limit classification obscures the main control flow
+REGION Speed selection
+  IF #isAutoMode THEN
+    IF (#partWeightKg > #HEAVY_PART_THRESHOLD_KG) THEN
+      IF #isHighFrictionBelt THEN
+        #tempTargetSpeed := #SPEED_HEAVY_HIGH_FRICTION;
+      ELSE
+        #tempTargetSpeed := #SPEED_HEAVY_STANDARD;
+      END_IF;
+    ELSE
+      IF #isEconomyMode THEN
+        #tempTargetSpeed := #SPEED_LIGHT_ECONOMY;
+      ELSE
+        #tempTargetSpeed := #SPEED_LIGHT_FAST;
+      END_IF;
+    END_IF;
+  ELSE
+    #tempTargetSpeed := #SPEED_MANUAL_JOG;
+  END_IF;
+END_REGION
+```
+
+> [!TIP]
+> **✅ Correct (SCL)** — Follow this pattern (encapsulate the nested decision tree into a pure, descriptive `FC`):
+
+```scl
+FUNCTION "CalculateConveyorTargetSpeed" : Real
+VAR_INPUT
+  isAutoMode : Bool;
+  isHighFrictionBelt : Bool;
+  isEconomyMode : Bool;
+  partWeightKg : Real;
+END_VAR
+VAR CONSTANT
+  HEAVY_PART_THRESHOLD_KG : Real := 25.0;
+  SPEED_MANUAL_JOG : Real := 15.0;
+  SPEED_HEAVY_HIGH_FRICTION : Real := 40.0;
+  SPEED_HEAVY_STANDARD : Real := 30.0;
+  SPEED_LIGHT_ECONOMY : Real := 60.0;
+  SPEED_LIGHT_FAST : Real := 85.0;
+END_VAR
+BEGIN
+  REGION Description header
+    //=======================================================================
+    // Title:            CalculateConveyorTargetSpeed
+    // Comment/Function: Pure FC selecting conveyor target speed by part/mode
+    //=======================================================================
+  END_REGION Description header
+
+  REGION Speed classification
+    IF NOT #isAutoMode THEN
+      #CalculateConveyorTargetSpeed := #SPEED_MANUAL_JOG;
+      RETURN;
+    END_IF;
+
+    IF (#partWeightKg > #HEAVY_PART_THRESHOLD_KG) THEN
+      IF #isHighFrictionBelt THEN
+        #CalculateConveyorTargetSpeed := #SPEED_HEAVY_HIGH_FRICTION;
+      ELSE
+        #CalculateConveyorTargetSpeed := #SPEED_HEAVY_STANDARD;
+      END_IF;
+      RETURN;
+    END_IF;
+
+    IF #isEconomyMode THEN
+      #CalculateConveyorTargetSpeed := #SPEED_LIGHT_ECONOMY;
+    ELSE
+      #CalculateConveyorTargetSpeed := #SPEED_LIGHT_FAST;
+    END_IF;
+  END_REGION
+END_FUNCTION
+
+// Call site stays flat, self-documenting, and easy to follow:
+REGION Speed selection
+  #tempTargetSpeed := "CalculateConveyorTargetSpeed"(isAutoMode := #isAutoMode,
+                                                     isHighFrictionBelt := #isHighFrictionBelt,
+                                                     isEconomyMode := #isEconomyMode,
+                                                     partWeightKg := #actualPartWeightKg);
+END_REGION
+```
+
+---
+
+<a id="cc032"></a>
+### CC032 — ❗ Rule: Validate Preconditions and Return Early (`RETURN`) in Functions (`FC`)
+Pure Functions (`FC`) **MUST** validate error conditions and invalid inputs at the top of the block using **guard clauses** and exit immediately via `RETURN;` rather than wrapping the entire body inside nested `IF ... THEN ... ELSE` pyramids:
+- **Flat Happy Path & Faster Execution:** Invalid inputs abort in minimal CPU cycles and keep normal computation unindented and easy to read.
+- **Assign Every Output Before Returning (`PLC-DA008`):** Before every early `RETURN;`, assign deterministic values to the `FC` return value and every `VAR_OUTPUT` parameter (`error`, `status`, etc.) so no output is ever left uninitialized — and ensure each output is written once per execution path.
+- **Important `FB` Caution (`CC015`, `CC016`):** Do **NOT** use early `RETURN;` inside stateful Function Blocks (`FB`) in any way that bypasses unconditional cyclic timer/edge-detector calls (`TON`/`TOF`/`TP`/`R_TRIG`/`F_TRIG`) or `REGION Output mapping`.
+
+> [!CAUTION]
+> **❌ Incorrect (SCL)** — Avoid wrapping the entire function body in nested `IF ... THEN ... ELSE` blocks:
+
+```scl
+FUNCTION "CalculateRatio" : Real
+VAR_INPUT
+  numerator : Real;
+  denominator : Real;
+  maximumLimit : Real;
+END_VAR
+VAR_OUTPUT
+  error : Bool;
+  status : Word;
+END_VAR
+VAR CONSTANT
+  MIN_DIVISOR : Real := 0.001;
+  STATUS_OK : Word := 16#0000;
+  ERR_DIV_BY_ZERO : Word := 16#8201;
+  ERR_INVALID_LIMIT : Word := 16#8202;
+END_VAR
+BEGIN
+  REGION Computation
+    IF (#maximumLimit > 0.0) THEN
+      IF (ABS(#denominator) > #MIN_DIVISOR) THEN
+        #CalculateRatio := MIN(IN1 := #numerator / #denominator, IN2 := #maximumLimit);
+        #error := FALSE;
+        #status := #STATUS_OK;
+      ELSE
+        #CalculateRatio := 0.0;
+        #error := TRUE;
+        #status := #ERR_DIV_BY_ZERO;
+      END_IF;
+    ELSE
+      #CalculateRatio := 0.0;
+      #error := TRUE;
+      #status := #ERR_INVALID_LIMIT;
+    END_IF;
+  END_REGION
+END_FUNCTION
+```
+
+> [!TIP]
+> **✅ Correct (SCL)** — Follow this pattern (fail-fast guard clauses with early `RETURN` and a flat happy path):
+
+```scl
+FUNCTION "CalculateRatio" : Real
+VAR_INPUT
+  numerator : Real;
+  denominator : Real;
+  maximumLimit : Real;
+END_VAR
+VAR_OUTPUT
+  error : Bool;
+  status : Word;
+END_VAR
+VAR CONSTANT
+  MIN_DIVISOR : Real := 0.001;
+  STATUS_OK : Word := 16#0000;
+  ERR_DIV_BY_ZERO : Word := 16#8201;
+  ERR_INVALID_LIMIT : Word := 16#8202;
+END_VAR
+BEGIN
+  REGION Guard clauses
+    IF (#maximumLimit <= 0.0) THEN
+      #error := TRUE;
+      #status := #ERR_INVALID_LIMIT;
+      #CalculateRatio := 0.0;
+      RETURN;
+    END_IF;
+
+    IF (ABS(#denominator) <= #MIN_DIVISOR) THEN
+      #error := TRUE;
+      #status := #ERR_DIV_BY_ZERO;
+      #CalculateRatio := 0.0;
+      RETURN;
+    END_IF;
+  END_REGION
+
+  REGION Computation
+    #error := FALSE;
+    #status := #STATUS_OK;
+    #CalculateRatio := MIN(IN1 := #numerator / #denominator, IN2 := #maximumLimit);
+  END_REGION
+END_FUNCTION
 ```

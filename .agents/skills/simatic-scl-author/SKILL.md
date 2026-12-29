@@ -3,8 +3,8 @@ name: simatic-scl-author
 description: >-
   Authors or refactors SIMATIC S7-1200/1500 SCL Function Blocks (FB), Functions (FC),
   Global DBs, UDTs, NVTs, and sequence state machines following Siemens Programming
-  Style Guide V2.1.0 (Tier 2 authority) and SIMATIC PLC Clean Code Guidelines V1.0
-  (CC001-CC030). Use when creating, refactoring, or templating TIA Portal SCL code.
+  Style Guide V2.1.0 (Tier 2 authority) and SIMATIC PLC Clean Code Guidelines V1.1
+  (CC001-CC032). Use when creating, refactoring, or templating TIA Portal SCL code.
   Do NOT use for fail-safe F-LAD/F-FBD safety blocks, WinCC Unified JavaScript scripts,
   or legacy S7-300/400 STL/AWL code.
 ---
@@ -15,7 +15,7 @@ description: >-
 Read before authoring:
 - [siemens-plc-styleguide-v2.1.md](../../../knowledge/siemens-plc-styleguide-v2.1.md)
 - [naming-and-prefixes.md](../../../knowledge/naming-and-prefixes.md)
-- [Clean-Code.md](../../../docs/Clean-Code.md) (for full SCL `CC001`–`CC030` patterns)
+- [Clean-Code.md](../../../docs/Clean-Code.md) (for full SCL `CC001`–`CC032` patterns)
 
 ## Starter Templates (`./resources/`)
 Start from the matching verified template when scaffolding new blocks:
@@ -34,7 +34,7 @@ Start from the matching verified template when scaffolding new blocks:
 ## Workflow
 1. **Confirm Block Scope, Purity & Interface Pattern:**
    - Enforce Single Responsibility (`CC009`), DRY (`CC010`), and concise block size (`CC012`, target ≤ 200 executable lines / ≤ 5–7 top-level `REGION`s).
-   - Keep `FC`s strictly **pure** — no global DB or physical I/O reads/writes (`CC011`); use an `FB` whenever persistent state is needed.
+   - Keep `FC`s strictly **pure** — no global DB or physical I/O reads/writes (`CC011`); use fail-fast guard clauses with early `RETURN` (assigning all outputs before returning, `CC032`) and encapsulate complex nested conditionals into pure helper `FC`s (`CC031`). Use an `FB` whenever persistent state is needed (and never early-`RETURN` past unconditional `FB` timers/edge detectors or output mapping).
    - Decouple business logic from physical hardware I/O (`CC008`, `PLC-RU007`) and group > 8–10 related scalar pins into UDTs (`type*`, `CC007`).
    - Select synchronous (`FC`/`FB`) vs. PLCopen asynchronous pattern (`PLC-DA010`–`DA013`):
      - Continuous async: `enable` → `valid`, `busy`, `error`, `status` (+ optional `diagnostics`).

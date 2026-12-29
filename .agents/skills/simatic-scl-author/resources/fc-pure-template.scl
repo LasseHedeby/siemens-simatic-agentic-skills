@@ -21,9 +21,6 @@ VERSION : 0.1
     tempIdx : DInt;
     tempCount : DInt;
     tempSum : LReal;
-    tempResult : Real;
-    tempError : Bool;
-    tempStatus : Word;
   END_VAR
 
   VAR CONSTANT
@@ -50,49 +47,46 @@ BEGIN
     // Version     | Date       | Expert in charge | Changes applied
     //-------------|------------|------------------|-------------------------
     // 001.000.000 | 2026-12-24 | Controls Eng.    | Initial template
+    // 001.001.000 | 2026-12-29 | Controls Eng.    | Apply CC032 early RETURN guards
     //=======================================================================
   END_REGION Description header
 
-  REGION Initialization and boundary validation
+  REGION Guard clauses
     #tempLower := LOWER_BOUND(ARR := #values, DIM := 1);
     #tempUpper := UPPER_BOUND(ARR := #values, DIM := 1);
-    #tempSum := 0.0;
-    #tempCount := 0;
-    #tempResult := 0.0;
-    #tempError := FALSE;
-    #tempStatus := #STATUS_OK;
 
-    // Guard array boundaries before any indexed access (PLC-SE001, CC019)
+    // Validate array boundaries and return early before indexing (PLC-SE001, CC019, CC032)
     IF (#startIndex < #tempLower)
       OR (#endIndex > #tempUpper)
       OR (#startIndex > #endIndex)
     THEN
-      #tempError := TRUE;
-      #tempStatus := #ERR_INVALID_RANGE;
+      #error := TRUE;
+      #status := #ERR_INVALID_RANGE;
+      #CalculateBoundedAverage := 0.0;
+      RETURN;
     END_IF;
   END_REGION
 
   REGION Computation
-    IF NOT #tempError THEN
-      FOR #tempIdx := #startIndex TO #endIndex DO
-        #tempSum := #tempSum + REAL_TO_LREAL(#values[#tempIdx]);
-        #tempCount := #tempCount + 1;
-      END_FOR;
+    #tempSum := 0.0;
+    #tempCount := 0;
 
-      // Guard division against zero before converting back to Real (CC018)
-      IF (ABS(DINT_TO_LREAL(#tempCount)) > #MIN_DIVISOR) THEN
-        #tempResult := LREAL_TO_REAL(#tempSum / DINT_TO_LREAL(#tempCount));
-      ELSE
-        #tempError := TRUE;
-        #tempStatus := #ERR_INVALID_RANGE;
-      END_IF;
+    FOR #tempIdx := #startIndex TO #endIndex DO
+      #tempSum := #tempSum + REAL_TO_LREAL(#values[#tempIdx]);
+      #tempCount := #tempCount + 1;
+    END_FOR;
+
+    // Guard division against zero and return early (CC018, CC032)
+    IF (ABS(DINT_TO_LREAL(#tempCount)) <= #MIN_DIVISOR) THEN
+      #error := TRUE;
+      #status := #ERR_INVALID_RANGE;
+      #CalculateBoundedAverage := 0.0;
+      RETURN;
     END_IF;
-  END_REGION
 
-  REGION Output mapping
-    // Single authoritative write per output parameter (PLC-DA008, CC016)
-    #error := #tempError;
-    #status := #tempStatus;
-    #CalculateBoundedAverage := #tempResult;
+    // Single authoritative write per output on happy path (PLC-DA008, CC016)
+    #error := FALSE;
+    #status := #STATUS_OK;
+    #CalculateBoundedAverage := LREAL_TO_REAL(#tempSum / DINT_TO_LREAL(#tempCount));
   END_REGION
 END_FUNCTION

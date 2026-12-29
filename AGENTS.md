@@ -11,7 +11,7 @@ Whenever two documents disagree, the higher tier ALWAYS wins:
    - `docs/81318674_Programming_Styleguide_DOC_V2_1_0_en.pdf` (V2.1.0, 04/2025) for PLC / IEC 61131-3.
    - `docs/81318674_HMI_Styleguide_DOC_v10_en.pdf` (V1.0, 03/2023) for SIMATIC WinCC Unified.
 3. **Tier 3 — Official Siemens Architecture Guideline:** `docs/81318674_Programming_guideline_DOC_v16_en.pdf` (V1.6, 12/2018), except where superseded by Tier 1 (Safety V1.6 supersedes Ch. 5) or Tier 2 (`PLC-PE004` supersedes `VARIANT` formal parameters).
-4. **Tier 4 — SIMATIC PLC Clean Code Guidelines:** `docs/Clean-Code.md` (V1.0, `CC001`–`CC030`). Lowest priority on any conflict with Tiers 1–3.
+4. **Tier 4 — SIMATIC PLC Clean Code Guidelines:** `docs/Clean-Code.md` (V1.1, `CC001`–`CC032`). Lowest priority on any conflict with Tiers 1–3.
 
 ## 2. Non-Negotiable Engineering Constraints
 - **Language (`PLC-GL001`–`GL002`, `PLC-NF001`, `CC001`):** All identifiers, block names, variables, comments, and reference texts MUST be exclusively English (US); supply HMI texts in all active project languages (`HMI-GL003`).
@@ -26,7 +26,7 @@ Whenever two documents disagree, the higher tier ALWAYS wins:
 - **Symbolic & Optimized Programming (`PLC-ES005`, `PLC-RU006`, `PLC-DA003`):** Program fully symbolically with optimized block access unless a documented external protocol requires non-optimized layout.
 - **No Magic Numbers (`PLC-RU005`, `CC006`):** Declare `UPPER_SNAKE_CASE` constants or Named Value Data Types (`nvt*`, `PLC-DA019`) instead of bare literals without self-evident context.
 - **Defensive & Deterministic SCL (`PLC-SE001`–`SE007`, `PLC-DA008`, `PLC-DA017`, `CC011`, `CC014`–`CC020`, `CC024`):**
-  - Keep `FC`s pure — no hidden global DB or I/O side effects (`CC011`).
+  - Keep `FC`s pure — no hidden global DB or I/O side effects (`CC011`); validate preconditions with fail-fast guard clauses and early `RETURN` (setting all outputs before returning; never bypass unconditional `FB` timers/edge detectors or output mapping, `CC032`); extract complex nested conditionals into pure helper `FC`s (`CC031`).
   - Call timers (`TON`/`TOF`/`TP`) and edge detectors (`R_TRIG`/`F_TRIG`) unconditionally every scan (`CC015`).
   - Initialize `temp*` variables before read (`PLC-SE002`), prevent sticky outputs, and write each `VAR_OUTPUT` once per scan (`PLC-DA008`, `CC016`).
   - Guard dynamic array accesses with `LOWER_BOUND`/`UPPER_BOUND` (`CC019`), guard `WHILE`/`REPEAT` loops with `MAX_ITERATIONS` (`CC017`), guard `Real`/`LReal` divisions and compare with tolerance bands (`PLC-SE007`, `CC018`), include `ELSE` in every `CASE` (`PLC-DA017`), and use direct Boolean evaluation (`CC014`).

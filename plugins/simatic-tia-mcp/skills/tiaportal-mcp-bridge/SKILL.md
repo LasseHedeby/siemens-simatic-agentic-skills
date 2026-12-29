@@ -28,7 +28,7 @@ description: >-
 ### 2. Read-Only Code Inspection & Automated Auditing
 - **Single block / UDT review (works across Linux ↔ Windows with no shared folder):**
   - Fetch source directly via `GetSourceBlock` / `GetSourceType` (and `GetCrossReferences` with `maxDepth: 1` when checking dependencies or `CC024` external `statStep` reads).
-  - Review against Tier 1 Safety V1.6, Tier 2 Style Guide V2.1.0 (`PLC-*`), and Tier 4 Clean Code (`CC001`–`CC030`).
+  - Review against Tier 1 Safety V1.6, Tier 2 Style Guide V2.1.0 (`PLC-*`), and Tier 4 Clean Code (`CC001`–`CC032`).
 - **Bulk Pre-FAT / Pre-SAT Audit (when `--export-path` is locally mounted):**
   1. Pull current PLC artifacts via `TiaPull` (respects `<exportPath>/tia.json`, supporting both `.s7dcl` and `.scl`/`.db`/`.udt`).
   2. Run `audit_simatic.py` against the pulled export folder at `--stage FAT` or `--stage SAT`.
