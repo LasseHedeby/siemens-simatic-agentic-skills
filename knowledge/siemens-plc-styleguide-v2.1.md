@@ -74,7 +74,7 @@ Other key formatting & library rules:
 - `AL001` (Rule): Use multi-instances (`inst*`) instead of single instances.
 - `AL002` (Rec): Define array boundaries from `0` to a named constant.
 - `AL003` (Rule/Rec): Declare flexible array parameters as `ARRAY[*]`.
-- `AL004` (Rule): Specify the required `String[n]` length (avoid unbounded default 254-byte strings where unnecessary).
+- `AL004` (Rule): Specify the required `String[n]` length on memory-allocating declarations (`UDT` members, `DB` elements, `VAR_TEMP`, and `FB` `VAR_INPUT`/`VAR_OUTPUT`/`VAR`) to avoid unbounded default 254-byte strings where unnecessary. **TIA Portal compiler rule:** formal `String`/`WString` parameters on an **`FC`** (`VAR_INPUT`, `VAR_OUTPUT`, `VAR_IN_OUT`) MUST omit `[n]` (unsized `String`/`WString`) because TIA Portal passes them by reference and rejects length specifiers on `FC` interfaces.
 - `SE001` (Rule): Validate actual input values before processing.
 - `SE002` (Rule): Initialize all temporary variables (`temp*`) before reading.
 - `SE003` (Rule): Handle `ENO` on instructions that can fail or overflow.

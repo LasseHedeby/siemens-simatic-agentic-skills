@@ -40,7 +40,7 @@ BEGIN
     // Author:            Controls Engineering
     // Tested on System:  SIMATIC S7-1500
     // Engineering:       TIA Portal
-    // Restrictions:      Pure FC — zero global DB or I/O side effects (CC011)
+    // Restrictions:      Pure FC - zero global DB or I/O side effects (CC011)
     // Requirements:      None
     //-----------------------------------------------------------------------
     // Change log table:

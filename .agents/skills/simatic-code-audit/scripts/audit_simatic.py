@@ -138,6 +138,15 @@ def audit_scl_file(path: pathlib.Path, stage: str) -> list[Finding]:
     is_safety_file = bool(re.search(r"(^|[_-])F[_A-Z]|SAFETY", path.stem, re.I))
 
     for lineno, raw_line in enumerate(lines, start=1):
+        # TIA Portal Courier New / external source import breaks on non-ASCII punctuation
+        line_without_wstring = re.sub(r"\bWSTRING#'[^']*'", "", raw_line, flags=re.I)
+        if any(ord(ch) > 127 for ch in line_without_wstring):
+            findings.append(Finding(
+                file=rel, line=lineno, symbol="non-ASCII", rule_id="TIA-ASCII", tier=2,
+                severity="Rule Violation",
+                message="Non-ASCII character detected in SCL/UDT/DB source (breaks TIA Portal Courier New / external source import).",
+                fix="Replace UTF-8 punctuation (e.g., em-dash, arrows, curly quotes) with plain 7-bit ASCII ('-', '->', '<=', '>=')."
+            ))
         code, comment = strip_scl_line_comment(raw_line)
         code_s = code.strip()
         upper_s = code_s.upper()
@@ -298,6 +307,17 @@ def audit_scl_file(path: pathlib.Path, stage: str) -> list[Finding]:
                         severity="Recommendation",
                         message=f"Formal parameter '{vname}' uses Variant (runtime overhead).",
                         fix="Prefer ARRAY[*] (PLC-AL003) or typed PLC data types (PLC-DA004)."
+                    ))
+                if (
+                    current_block_type == "FUNCTION"
+                    and in_var_section in {"VAR_INPUT", "VAR_OUTPUT", "VAR_IN_OUT"}
+                    and re.match(r"^W?String\s*\[", vtype, re.I)
+                ):
+                    findings.append(Finding(
+                        file=rel, line=lineno, symbol=vname, rule_id="TIA-FC-STR", tier=2,
+                        severity="Rule Violation",
+                        message=f"FC formal parameter '{vname}' specifies a String/WString length ('{vtype}'), which TIA Portal rejects on FUNCTION interfaces.",
+                        fix="Remove the [n] length specifier on FC VAR_INPUT/VAR_OUTPUT/VAR_IN_OUT (use unsized String or WString); keep String[n] on UDTs, DBs, VAR_TEMP, and FB interfaces (PLC-AL004)."
                     ))
                 if in_var_section == "VAR" and TIMER_TYPES_RE.search(vtype):
                     timer_instances.add(vname)

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.3.1] - 2026-12-29
+
+### Added
+- **TIA Portal Compiler & Editor Safeguards (`audit_simatic.py`, `simatic-scl-author`, `simatic-code-audit`, `AGENTS.md`, `siemens-plc-styleguide-v2.1.md`):**
+  - **`TIA-FC-STR` (Rule Violation):** Rejects `String[n]` / `WString[n]` length specifiers on `FUNCTION` (`FC`) formal parameters (`VAR_INPUT`, `VAR_OUTPUT`, `VAR_IN_OUT`), documenting the TIA Portal compiler requirement alongside `PLC-AL004` (keep `String[n]` on UDTs, DBs, `VAR_TEMP`, and `FB` interfaces).
+  - **`TIA-ASCII` (Rule Violation):** Rejects non-ASCII characters (outside explicit `WSTRING#'...'` literals) in `.scl`, `.s7dcl`, `.udt`, and `.db` source files so TIA Portal's Courier New editor and external source importer never garble UTF-8 punctuation.
+
+### Fixed
+- **`fc-pure-template.scl`:** Replaced UTF-8 em-dash (`—`, `U+2014`) in the `Restrictions` header with plain ASCII `-`.
+
 ## [v0.3] - 2026-12-29
 
 ### Added
