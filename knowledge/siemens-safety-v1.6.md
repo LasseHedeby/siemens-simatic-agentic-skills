@@ -67,4 +67,8 @@
 - [ ] **No Standard or Pointer Writes to F-Data:** Verify standard code and pointers never write to F-inputs, F-outputs, or F-DBs.
 - [ ] **Test DB Isolation (`CC026`):** If `_TESTING_SAFETY` is ever approved during commissioning, keep it strictly isolated from `_TESTING`, disable HMI/OPC UA writes, and delete it before SAT.
 
+### Verified TIA Portal Openness Limitation (F-CPU Downloads)
+- **Openness API Prohibition (verified on TIA Portal V21):** Siemens TIA Portal Openness strictly blocks downloading fail-safe (`S7-1500F` / `S7-1200F`) data via API (`"Loading or overloading fail-safe data in Openness is not permitted."`), including downloads to S7-PLCSIM Advanced.
+- **Engineering Consequence:** Automated headless Openness build/download/unit-testing pipelines MUST use a **standard (non-F) CPU** template (or disable F-capability under *Device Configuration → Properties → Fail-safe → F-activation*) when testing standard PLC blocks. Fail-safe program downloads remain strictly manual in TIA Portal UI with human safety-engineer verification.
+
 > `[VERIFY ON WEB: Siemens Entry-ID 109750255 newer edition beyond V1.6 (07/2024) and STEP 7 Safety V20/V21 / S7-1200 G2 Fail-Safe updates]`

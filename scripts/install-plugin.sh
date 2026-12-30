@@ -12,6 +12,7 @@ mkdir -p "${PLUGIN_DIR}/rules" "${PLUGIN_DIR}/knowledge" "${PLUGIN_DIR}/skills"
 cp -r "${REPO_ROOT}/knowledge/." "${PLUGIN_DIR}/knowledge/"
 cp "${REPO_ROOT}/docs/Clean-Code.md" "${PLUGIN_DIR}/knowledge/Clean-Code.md"
 cp -r "${REPO_ROOT}/.agents/skills/." "${PLUGIN_DIR}/skills/"
+rm -rf "${PLUGIN_DIR}/skills/simatic-repo-maintainer"
 chmod +x "${PLUGIN_DIR}/skills/simatic-code-audit/scripts/audit_simatic.py"
 
 # Strip optional YAML frontmatter from AGENTS.md for plugin rules/AGENTS.md

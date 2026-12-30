@@ -28,6 +28,8 @@ Read [siemens-safety-v1.6.md](../../../knowledge/siemens-safety-v1.6.md).
 ## Optional TIA Portal MCP Inspection (Read-Only)
 When `simatic-tiaportal` MCP tools are connected, you may use **read-only** tools (`GetSoftwareTree`, `GetSourceBlock`, `GetCrossReferences`) to inspect coupling DBs, F-block call hierarchy, and tag attributes. **NEVER** invoke write/import/delete MCP tools on fail-safe F-blocks, F-DBs, or Safety Unit settings without explicit sign-off from a qualified human safety engineer (`AGENTS.md` Gate 1).
 
+> **Openness API Limitation:** Siemens TIA Portal Openness prohibits downloading fail-safe (`S7-1500F` / `S7-1200F`) data via API (even to PLCSIM Advanced). Automated Openness/PLCSIM unit-test builds for standard blocks must target a non-F CPU (or disable F-activation on the disposable test template); F-program downloads must be executed manually in TIA Portal UI.
+
 ## Workflow
 1. **Verify F-Architecture & Structure:**
    - Check F-CPU sizing, PROFIsafe communication time, and safety response time assumptions (Safety V1.6 Sec. 2.1).

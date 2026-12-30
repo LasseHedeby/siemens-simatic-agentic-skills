@@ -52,3 +52,5 @@ STOP and obtain explicit user approval before:
 - Cite namespaced rule IDs (`SAF-*`, `PLC-*`, `HMI-*`, `CC*`) in all reviews, audits, and design justifications.
 - Never fabricate Siemens instruction signatures, TIA Portal menu paths, or version-specific limits; flag unverified version facts with `[VERIFY ON WEB: <topic>]`.
 - Keep `./docs/` read-only unless the user explicitly asks to update `docs/Clean-Code.md`.
+- **Third-Party Licensing & Binary Hygiene:** Never commit copyrighted vendor manuals (`docs/*.pdf`) or proprietary Siemens/third-party DLLs or binaries to Git — link to official SIOS Entry-IDs or upstream repos instead. Before integrating any external open-source tool (e.g., MCP servers, proxies), verify its verbatim `LICENSE` file and include explicit copyright/license attribution in documentation.
+- **No Personal / PoC Secrets in Tracked Files:** Never commit personal hostnames, local LAN IPs, OS usernames, or PoC test tokens/passwords into tracked code, docs, or examples — always use neutral placeholders (`*.example.local`, RFC-5737 `192.0.2.x`, `<strong-auth-token>`).

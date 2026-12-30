@@ -41,6 +41,7 @@ Whenever two standards disagree, the higher tier **always** takes precedence:
 | [`simatic-safety-review`](./.agents/skills/simatic-safety-review/SKILL.md) | Design & review F-CPU architectures, Standard↔Safety coupling DBs, passivation/reintegration, and F-CPU STOP risks (`SAF-*`). | [Safety Review Checklist](./.agents/skills/simatic-safety-review/resources/safety-review-checklist.md), [Standard-Side Coupling Example](./.agents/skills/simatic-safety-review/examples/standard-safety-coupling.scl) |
 | [`wincc-unified-hmi`](./.agents/skills/wincc-unified-hmi/SKILL.md) | WinCC Unified screen, faceplate, prefix (`HMI-NF007`), library, and event-driven JavaScript guidance (`HMI-*`). | [Event-Driven JS Template](./.agents/skills/wincc-unified-hmi/resources/unified-script-template.js), [Faceplate Checklist](./.agents/skills/wincc-unified-hmi/resources/faceplate-interface-checklist.md) |
 | [`simatic-code-audit`](./.agents/skills/simatic-code-audit/SKILL.md) | Pre-FAT / pre-SAT compliance & release-gate auditing (`_TESTING`, `TODO`, dead code, naming, safety, HMI). | [Zero-Dependency Python CLI Auditor](./.agents/skills/simatic-code-audit/scripts/audit_simatic.py), [Audit Report Template](./.agents/skills/simatic-code-audit/resources/audit-report-template.md) |
+| [`simatic-unit-test`](./.agents/skills/simatic-unit-test/SKILL.md) | Deterministic S7-1500 / S7-1200 G2 unit testing via [`TiaUnitTest`](https://github.com/LasseHedeby/TiaUnitTest) (`tiaut` YAML & `pytest-tiaut`) on S7-PLCSIM Advanced V8.0. | [TIA V21 Openness & PLCSIM Adv. V8.0 Field Notes](./knowledge/tia-openness-plcsim-v21.md) |
 
 ---
 
@@ -134,6 +135,7 @@ Copyrighted Siemens PDFs are intentionally excluded from Git via [`.gitignore`](
 │   ├── siemens-hmi-unified-v1.0.md
 │   ├── siemens-plc-styleguide-v2.1.md
 │   ├── siemens-safety-v1.6.md
+│   ├── tia-openness-plcsim-v21.md      # Field-verified TIA V21 Openness & PLCSIM Adv. V8.0 notes
 │   └── web-snapshots/README.md
 ├── plugins/
 │   └── simatic-tia-mcp/                # Optional companion plugin for heilingbrunner/tiaportal-mcp
@@ -152,7 +154,9 @@ Copyrighted Siemens PDFs are intentionally excluded from Git via [`.gitignore`](
     ├── simatic-scl-author/
     ├── simatic-safety-review/
     ├── wincc-unified-hmi/
-    └── simatic-code-audit/
+    ├── simatic-code-audit/
+    ├── simatic-unit-test/
+    └── simatic-repo-maintainer/        # Workspace-only (excluded from exported global plugin)
 ```
 
 ---
