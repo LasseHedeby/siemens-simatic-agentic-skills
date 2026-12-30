@@ -25,8 +25,8 @@ Read [tia-openness-plcsim-v21.md](../../../knowledge/tia-openness-plcsim-v21.md)
 3. **Author Deterministic Tests (YAML or `pytest-tiaut`):**
    - Prefer **declarative `*.tiaut.yaml`** for straightforward scan/timer assertions and **`pytest-tiaut`** for parameterized boundary matrices (`approx`, `wait_until`, pooled `--tiaut-session-scope=pool` with `snapshot_restore`).
    - Test both happy paths and Clean-Code edge cases: boundary `ARRAY[*]` indices (`CC019`), zero-span / div-by-zero guards (`CC018`), `TON`/`TOF`/`TP` virtual-time timeouts (`CC015`), sticky-output prevention on fault/abort (`CC016`), and `CC032` early-`RETURN` guard clauses.
-   - Remember PLCSIM Advanced enforces exact PLC tag types (`UInt` vs. `DInt`) and exposes only DBs/instances actively called in OB1.
+   - Remember PLCSIM Advanced enforces exact PLC tag types (`UInt` vs. `DInt`) and exposes only DBs/instances actively called in OB1. In `pytest-tiaut`, always wrap unsigned 64-bit values `>= 2^63` in `IecValue(val, "LWORD")` or `IecValue(val, "ULINT")` so Protobuf encodes `uint_val` instead of overflowing signed `int64`.
 4. **Build (Cached) & Execute:**
    - Run static Clean-Code audit first (`audit_simatic.py --stage DEV`).
-   - Build cached VSMC snapshot via `tiaut build <sources...> --auto-harness --template <template> --cpu <S7_1500|S7_1200_G2> -o <out.vsmc.zip>`.
+   - Build cached VSMC snapshot via `tiaut build <sources...> --auto-harness --template <template> --cpu <S7_1500|S7_1200_G2> -o <out.vsmc.zip>`. For multi-layer libraries with UDTs, layered FCs/FBs, and custom `Inst*Harness.db` files, call `AgentClient.build_vsmc(...)` with explicit topological `import_order` (because `tiaut build` CLI assigns flat `.db=5 < .scl=10` orders).
    - Execute tests via `tiaut run <suite.tiaut.yaml> --vsmc <out.vsmc.zip>` or `pytest --junitxml=...` and verify 100% pass before marking SCL work complete.
